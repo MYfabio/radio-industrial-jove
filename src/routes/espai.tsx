@@ -101,7 +101,7 @@ function MyPodcastCard({ p, onChanged }: { p: PodcastRow; onChanged: () => void 
     <article className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start gap-3">
         {p.has_cover_image ? (
-          <img src={`/api/public/cover/${p.id}`} alt="" className="size-14 rounded-xl object-cover" />
+          <img src={p.cover_src ?? undefined} alt="" className="size-14 rounded-xl object-cover" />
         ) : (
           <span className="flex size-14 items-center justify-center rounded-xl bg-primary/15 text-2xl">
             {p.cover ?? "🎙️"}
@@ -119,7 +119,7 @@ function MyPodcastCard({ p, onChanged }: { p: PodcastRow; onChanged: () => void 
         </span>
       </div>
 
-      <audio controls preload="none" src={`/api/public/audio/${p.id}`} className="mt-3 w-full" />
+      <audio controls preload="none" src={p.audio_src} className="mt-3 w-full" />
 
       {p.teacher_note && (
         <p className="mt-3 rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm">
@@ -192,7 +192,7 @@ function FavoriteCard({ p, onRemoved }: { p: PodcastRow; onRemoved: () => void }
     <article className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-start gap-3">
         {p.has_cover_image ? (
-          <img src={`/api/public/cover/${p.id}`} alt="" className="size-14 rounded-xl object-cover" />
+          <img src={p.cover_src ?? undefined} alt="" className="size-14 rounded-xl object-cover" />
         ) : (
           <span className="flex size-14 items-center justify-center rounded-xl bg-primary/15 text-2xl">
             {p.cover ?? "🎙️"}
@@ -213,7 +213,7 @@ function FavoriteCard({ p, onRemoved }: { p: PodcastRow; onRemoved: () => void }
           <Heart className="size-5 fill-current" />
         </button>
       </div>
-      <audio controls preload="none" src={`/api/public/audio/${p.id}`} className="mt-3 w-full" />
+      <audio controls preload="none" src={p.audio_src} className="mt-3 w-full" />
     </article>
   );
 }

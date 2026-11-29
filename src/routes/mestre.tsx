@@ -143,6 +143,8 @@ function Row({ p, onSaved }: { p: PodcastRow; onSaved: () => void }) {
             : t("savedNote"),
       );
       onSaved();
+    } catch (e) {
+      setSaved(e instanceof Error ? e.message : t("unknownError"));
     } finally {
       setBusy(null);
     }
@@ -166,7 +168,7 @@ function Row({ p, onSaved }: { p: PodcastRow; onSaved: () => void }) {
       <div className="flex flex-wrap items-start gap-3">
         {p.has_cover_image ? (
           <img
-            src={`/api/public/cover/${p.id}`}
+            src={p.cover_src ?? undefined}
             alt=""
             className="size-14 rounded-xl object-cover"
           />
@@ -203,7 +205,7 @@ function Row({ p, onSaved }: { p: PodcastRow; onSaved: () => void }) {
       <audio
         controls
         preload="none"
-        src={`/api/public/audio/${p.id}`}
+        src={p.audio_src}
         className="mt-3 w-full"
       />
 

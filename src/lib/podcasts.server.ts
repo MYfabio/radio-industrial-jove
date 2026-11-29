@@ -6,6 +6,13 @@ import postgres from "postgres";
 import { ensureClassesSchema } from "./classes.server";
 import { ensureSchoolsSchema } from "./schools.server";
 import { sqlText, sqlInt, sqlTextArray, sqlBytea } from "./sqlLiteral";
+import { ambitDocentSql, OWNER_JOIN, type Qui } from "./permisos.server";
+import {
+  sniffAudio,
+  sniffImage,
+  mediaPath,
+  signedMediaPath,
+} from "./media.server";
 
 export type Sql = ReturnType<typeof postgres>;
 
@@ -108,6 +115,10 @@ export interface PodcastRow {
   class_owner_id: string | null;
   /** Aprovat, ja publicat i visible per a qualsevol (té pàgina pròpia a /podcast/$id). */
   is_public?: boolean;
+  /** Adreça per escoltar-lo; signada i amb caducitat si no és públic. */
+  audio_src: string;
+  /** Adreça de la caràtula (null si no en té de pròpia). */
+  cover_src: string | null;
 }
 
 const APPROVED_WHERE = `p.status = 'aprovat' AND (p.publish_at IS NULL OR p.publish_at <= now())`;
@@ -125,6 +136,23 @@ const LIST_COLUMNS = `p.id, p.title, p."desc", p.cat, p.author, p.tags, p.audio_
   c.school_id, c.share_to_school, c.created_by AS class_owner_id,
   ${PUBLIC_WHERE} AS is_public`;
 const LIST_FROM = `podcasts p LEFT JOIN classes c ON c.id = p.class_id LEFT JOIN schools s ON s.id = c.school_id`;
+
+/** Afegeix a cada fitxa les adreces de l'àudio i la caràtula. */
+function withMedia(rows: unknown): PodcastRow[] {
+  return (rows as PodcastRow[]).map((p) => {
+    const path = p.is_public ? mediaPath : signedMediaPath;
+    return {
+      ...p,
+      audio_src: path("audio", p.id),
+      cover_src: p.has_cover_image ? path("cover", p.id) : null,
+    };
+  });
+}
+
+/** El comentari del docent és privat: mai als murs ni a qui no li pertoca. */
+function withoutPrivate(p: PodcastRow): PodcastRow {
+  return { ...p, teacher_note: null, class_owner_id: null };
+}
 
 export interface NewPodcast {
   title: string;
@@ -157,6 +185,11 @@ export async function createPodcast(sql: Sql, data: NewPodcast) {
   await ensureSchema(sql);
   const audio = decode(data.audioBase64);
   const cover = data.coverBase64 ? decode(data.coverBase64) : null;
+  // El tipus el diuen els bytes, no el navegador.
+  const audioMime = sniffAudio(audio);
+  if (!audioMime) throw new Error("INVALID_AUDIO");
+  const coverMime = cover ? sniffImage(cover) : null;
+  if (cover && !coverMime) throw new Error("INVALID_COVER");
 
   const [row] = await sql.unsafe(`
     INSERT INTO podcasts (
@@ -165,8 +198,8 @@ export async function createPodcast(sql: Sql, data: NewPodcast) {
     ) VALUES (
       ${sqlText(data.title)}, ${sqlText(data.desc)}, ${sqlText(data.cat)}, ${sqlText(data.author)}, ${sqlTextArray(data.tags)},
       ${sqlText(data.transcript)}, ${sqlInt(Math.round(data.dur || 0))}, 'pendent',
-      ${sqlText(data.template)}, ${sqlText(data.cover)}, ${sqlBytea(audio)}, ${sqlText(data.audioMime)},
-      ${sqlBytea(cover)}, ${sqlText(data.coverMime)}, ${sqlText(data.publishAt)}::timestamptz, ${sqlInt(data.classId)}, ${sqlText(data.ownerId)}
+      ${sqlText(data.template)}, ${sqlText(data.cover)}, ${sqlBytea(audio)}, ${sqlText(audioMime)},
+      ${sqlBytea(cover)}, ${sqlText(coverMime)}, ${sqlText(data.publishAt)}::timestamptz, ${sqlInt(data.classId)}, ${sqlText(data.ownerId)}
     )
     RETURNING id
   `);
@@ -189,7 +222,7 @@ export async function listApproved(sql: Sql) {
     ORDER BY COALESCE(p.publish_at, p.created_at) DESC
     LIMIT 200
   `);
-  return rows as unknown as PodcastRow[];
+  return withMedia(rows).map(withoutPrivate);
 }
 
 /** Mur d'una escola (/escola/$slug): classes que han triat compartir-hi. */
@@ -202,7 +235,7 @@ export async function listApprovedForSchool(sql: Sql, schoolId: number) {
     ORDER BY COALESCE(p.publish_at, p.created_at) DESC
     LIMIT 200
   `);
-  return rows as unknown as PodcastRow[];
+  return withMedia(rows).map(withoutPrivate);
 }
 
 /** Mur d'una classe (/classe/$code): sempre accessible amb el codi, sense cap altre filtre. */
@@ -215,34 +248,19 @@ export async function listApprovedForClass(sql: Sql, classId: number) {
     ORDER BY COALESCE(p.publish_at, p.created_at) DESC
     LIMIT 200
   `);
-  return rows as unknown as PodcastRow[];
+  return withMedia(rows).map(withoutPrivate);
 }
 
-/**
- * Panell del mestre: pòdcasts sense classe (oberts a qualsevol docent),
- * els de les classes pròpies, i —si qui demana és coordinador— els de
- * qualsevol classe de la seva escola.
- */
-export async function listAll(
-  sql: Sql,
-  requesterId: string,
-  isCoordinador: boolean,
-  schoolId: number | null,
-) {
+/** Panell del mestre: els pòdcasts del seu àmbit (vegeu ambitDocentSql). */
+export async function listAll(sql: Sql, qui: Qui) {
   await ensureSchema(sql);
   await ensureClassesSchema(sql);
-  const scopeParts = [
-    `p.class_id IS NULL`,
-    `c.created_by = ${sqlText(requesterId)}`,
-  ];
-  if (isCoordinador && schoolId !== null)
-    scopeParts.push(`c.school_id = ${sqlInt(schoolId)}`);
   const rows = await sql.unsafe(`
-    SELECT ${LIST_COLUMNS} FROM ${LIST_FROM}
-    WHERE ${scopeParts.join(" OR ")}
+    SELECT ${LIST_COLUMNS} FROM ${LIST_FROM} ${OWNER_JOIN}
+    WHERE ${ambitDocentSql(qui)}
     ORDER BY p.created_at DESC LIMIT 300
   `);
-  return rows as unknown as PodcastRow[];
+  return withMedia(rows);
 }
 
 /** "El meu espai": els pòdcasts publicats per aquest usuari, del més nou al més vell. */
@@ -252,21 +270,40 @@ export async function listMine(sql: Sql, ownerId: string) {
   const rows = await sql.unsafe(
     `SELECT ${LIST_COLUMNS} FROM ${LIST_FROM} WHERE p.owner_user_id = ${sqlText(ownerId)} ORDER BY p.created_at DESC LIMIT 200`,
   );
-  return rows as unknown as PodcastRow[];
+  return withMedia(rows);
 }
 
-/** "El meu espai": els pòdcasts que aquest usuari ha marcat com a preferits. */
-export async function listFavoritesForUser(sql: Sql, userId: string) {
+/**
+ * "El meu espai": els pòdcasts que aquest usuari ha marcat com a preferits.
+ * Marcar-ne un no dona cap permís: només surten els que ja podria veure
+ * (públics, propis, del seu àmbit docent, o aprovats d'una classe seva o del
+ * mur de la seva escola).
+ */
+export async function listFavoritesForUser(sql: Sql, qui: Qui) {
   await ensureSchema(sql);
   await ensureClassesSchema(sql);
   const { ensureFavoritesSchema } = await import("./favorites.server");
   await ensureFavoritesSchema(sql);
+  const me = sqlText(qui.userId);
+  const manages = `COALESCE(p.owner_user_id = ${me} OR ${ambitDocentSql(qui)}, FALSE)`;
+  const myClass = `p.class_id IN (
+      SELECT class_id FROM class_members WHERE auth_user_id = ${me}
+      UNION SELECT class_id FROM profiles WHERE auth_user_id = ${me} AND class_id IS NOT NULL)`;
+  const mySchoolWall =
+    qui.schoolId === null
+      ? "FALSE"
+      : `(c.share_to_school = TRUE AND c.school_id = ${sqlInt(qui.schoolId)})`;
   const rows = await sql.unsafe(`
-    SELECT ${LIST_COLUMNS} FROM ${LIST_FROM}
+    SELECT ${LIST_COLUMNS}, ${manages} AS manages FROM ${LIST_FROM} ${OWNER_JOIN}
      JOIN favorites f ON f.podcast_id = p.id
-     WHERE f.auth_user_id = ${sqlText(userId)}
+     WHERE f.auth_user_id = ${me}
+       AND (${PUBLIC_WHERE} OR ${manages}
+            OR (${APPROVED_WHERE} AND (${myClass} OR ${mySchoolWall})))
      ORDER BY f.created_at DESC`);
-  return rows as unknown as PodcastRow[];
+  return withMedia(rows).map((row) => {
+    const { manages: mine, ...p } = row as PodcastRow & { manages?: boolean };
+    return mine ? p : withoutPrivate(p);
+  });
 }
 
 export interface PodcastEdit {
@@ -276,32 +313,30 @@ export interface PodcastEdit {
   tags: string[];
 }
 
-async function assertOwnerOrCoordinador(
-  sql: Sql,
-  id: number,
-  requesterId: string,
-  isCoordinador: boolean,
-) {
-  const [row] = await sql.unsafe(
-    `SELECT owner_user_id FROM podcasts WHERE id = ${sqlInt(id)}`,
-  );
-  if (!row) throw new Error("Aquest pòdcast ja no existeix.");
-  if (row["owner_user_id"] !== requesterId && !isCoordinador) {
-    throw new Error(
-      "Només qui l'ha publicat (o el coordinador) pot fer aquest canvi.",
-    );
-  }
+/** El pòdcast, amb si és a l'àmbit docent de qui demana. Error si no existeix. */
+async function accessTo(sql: Sql, id: number, qui: Qui) {
+  const [row] = await sql.unsafe(`
+    SELECT p.owner_user_id, COALESCE(${ambitDocentSql(qui)}, FALSE) AS in_scope
+      FROM ${LIST_FROM} ${OWNER_JOIN}
+     WHERE p.id = ${sqlInt(id)}
+  `);
+  if (!row) throw new Error("PODCAST_GONE");
+  return {
+    isOwner: row["owner_user_id"] === qui.userId,
+    inScope: qui.superAdmin || row["in_scope"] === true,
+  };
 }
 
 export async function updatePodcastFields(
   sql: Sql,
   id: number,
-  requesterId: string,
-  isCoordinador: boolean,
+  qui: Qui,
   data: PodcastEdit,
 ) {
   await ensureSchema(sql);
-  await assertOwnerOrCoordinador(sql, id, requesterId, isCoordinador);
+  const { isOwner, inScope } = await accessTo(sql, id, qui);
+  const manager = qui.superAdmin || (qui.role === "coordinador" && inScope);
+  if (!isOwner && !manager) throw new Error("EDIT_FORBIDDEN");
   await sql.unsafe(`
     UPDATE podcasts
        SET title = ${sqlText(data.title)}, "desc" = ${sqlText(data.desc)}, cat = ${sqlText(data.cat)}, tags = ${sqlTextArray(data.tags)}
@@ -312,33 +347,13 @@ export async function updatePodcastFields(
 
 /**
  * Esborra un pòdcast del tot (fitxa, àudio i caràtula). Ho pot fer qui l'ha
- * publicat, el coordinador, i el docent de la classe on s'ha publicat (o
- * qualsevol docent si no té classe: són els mateixos que ja el poden revisar).
+ * publicat i qui el pot revisar.
  */
-export async function deletePodcastRow(
-  sql: Sql,
-  id: number,
-  requesterId: string,
-  role: "alumne" | "docent" | "coordinador",
-) {
+export async function deletePodcastRow(sql: Sql, id: number, qui: Qui) {
   await ensureSchema(sql);
   await ensureClassesSchema(sql);
-  const [row] = await sql.unsafe(`
-    SELECT p.owner_user_id, p.class_id, c.created_by AS class_owner_id
-      FROM podcasts p LEFT JOIN classes c ON c.id = p.class_id
-     WHERE p.id = ${sqlInt(id)}
-  `);
-  if (!row) throw new Error("Aquest pòdcast ja no existeix.");
-  const isOwner = row["owner_user_id"] === requesterId;
-  const isDocent = role === "docent" || role === "coordinador";
-  const isClassTeacher =
-    isDocent &&
-    (row["class_id"] === null || row["class_owner_id"] === requesterId);
-  if (!isOwner && role !== "coordinador" && !isClassTeacher) {
-    throw new Error(
-      "Només qui l'ha publicat, el docent de la classe o el coordinador poden esborrar-lo.",
-    );
-  }
+  const { isOwner, inScope } = await accessTo(sql, id, qui);
+  if (!isOwner && !inScope) throw new Error("DELETE_FORBIDDEN");
   await sql
     .unsafe(`DELETE FROM podcast_plays WHERE podcast_id = ${sqlInt(id)}`)
     .catch(() => undefined);
@@ -346,15 +361,28 @@ export async function deletePodcastRow(
   return { ok: true };
 }
 
+const STATUSES = ["pendent", "aprovat", "rebutjat"];
+
+/** Aprovar, rebutjar, anotar o destacar: només el professorat de l'àmbit del pòdcast. */
 export async function reviewPodcast(
   sql: Sql,
   id: number,
+  qui: Qui,
   status: string,
   teacherNote: string | null,
   publishAt: string | null,
   featured?: boolean,
 ) {
   await ensureSchema(sql);
+  if (qui.role !== "docent" && qui.role !== "coordinador" && !qui.superAdmin)
+    throw new Error("REVIEW_FORBIDDEN");
+  if (
+    !STATUSES.includes(status) ||
+    (publishAt !== null && Number.isNaN(Date.parse(publishAt)))
+  )
+    throw new Error("REVIEW_INVALID");
+  const { inScope } = await accessTo(sql, id, qui);
+  if (!inScope) throw new Error("REVIEW_FORBIDDEN");
   const featuredSet =
     featured === undefined ? "" : `featured = ${featured ? "TRUE" : "FALSE"},`;
   await sql.unsafe(`
@@ -391,10 +419,18 @@ export async function getPublicPodcast(
     unknown
   >;
   return {
-    podcast: podcast as unknown as PodcastRow,
+    podcast: withoutPrivate(withMedia([podcast])[0]!),
     radioName: (radio_name as string | null) ?? null,
     schoolSlug: (school_slug as string | null) ?? null,
   };
+}
+
+/** Si qualsevol pot escoltar-lo sense sessió (el mateix criteri que /podcast/$id). */
+export async function isPublicPodcast(sql: Sql, id: number): Promise<boolean> {
+  const [row] = await sql.unsafe(
+    `SELECT 1 FROM ${LIST_FROM} WHERE p.id = ${sqlInt(id)} AND ${PUBLIC_WHERE}`,
+  );
+  return !!row;
 }
 
 export async function getAudio(sql: Sql, id: number) {

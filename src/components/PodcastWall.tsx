@@ -144,7 +144,7 @@ function Poster({
         >
           {p.has_cover_image ? (
             <img
-              src={`/api/public/cover/${p.id}`}
+              src={p.cover_src ?? undefined}
               alt=""
               loading="lazy"
               className="size-full object-cover transition-transform duration-200 group-hover:scale-110"
@@ -238,7 +238,7 @@ function DetailDialog({
         >
           {p.has_cover_image ? (
             <img
-              src={`/api/public/cover/${p.id}`}
+              src={p.cover_src ?? undefined}
               alt=""
               className="size-full object-cover"
             />
@@ -270,7 +270,7 @@ function DetailDialog({
           <audio
             controls
             preload="none"
-            src={`/api/public/audio/${p.id}`}
+            src={p.audio_src}
             className="mt-4 w-full"
             onPlay={() => trackPlay(p.id)}
           />
@@ -313,15 +313,6 @@ function DetailDialog({
               ))}
             </div>
           )}
-
-          {p.teacher_note && (
-            <p className="mt-4 rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm">
-              <span className="font-semibold text-accent">
-                {t("teacherNote")}{" "}
-              </span>
-              {p.teacher_note}
-            </p>
-          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -352,7 +343,7 @@ function Hero({
     >
       {p.has_cover_image && (
         <img
-          src={`/api/public/cover/${p.id}`}
+          src={p.cover_src ?? undefined}
           alt=""
           className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
         />

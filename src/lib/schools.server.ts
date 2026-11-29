@@ -6,6 +6,7 @@
 import type { Sql } from "./podcasts.server";
 import { sqlText, sqlInt, sqlBool } from "./sqlLiteral";
 import { dominiDe, enviarAvis } from "./avisos";
+import { isSuperAdminEmail } from "./settings.server";
 
 export interface SchoolRow {
   id: number;
@@ -221,6 +222,33 @@ export async function listSchoolInvites(sql: Sql, schoolId: number): Promise<Sch
   return rows as unknown as SchoolInviteRow[];
 }
 
+/**
+ * Cert si un coordinador de `schoolId` no pot tocar aquest correu: ja és d'una
+ * altra escola (perfil o invitació pendent), el seu domini és el d'una altra
+ * escola, o és el compte d'administració. Només el super admin pot moure'l.
+ */
+export async function belongsElsewhere(
+  sql: Sql,
+  schoolId: number,
+  email: string,
+): Promise<boolean> {
+  const wanted = email.trim().toLowerCase();
+  if (isSuperAdminEmail(wanted)) return true;
+  const rows = await sql.unsafe(`
+    SELECT school_id FROM profiles
+     WHERE lower(email) = ${sqlText(wanted)} AND school_id IS NOT NULL
+     UNION ALL
+    SELECT school_id FROM school_invites WHERE lower(email) = ${sqlText(wanted)}
+  `);
+  if (rows.some((r) => r["school_id"] !== schoolId)) return true;
+  if (rows.length > 0) return false;
+  const domain = wanted.split("@")[1] ?? "";
+  const [other] = await sql.unsafe(
+    `SELECT id FROM schools WHERE lower(google_domain) = ${sqlText(domain)} AND id <> ${sqlInt(schoolId)} LIMIT 1`,
+  );
+  return !!other;
+}
+
 /** El coordinador dona permís de docent a algú del seu centre (ha d'haver iniciat sessió abans). */
 export async function setMemberRole(
   sql: Sql,
@@ -237,7 +265,7 @@ export async function setMemberRole(
   return rows.length > 0;
 }
 
-export type AssignOutcome = "updated" | "invited";
+export type AssignOutcome = "updated" | "invited" | "other_school";
 
 /**
  * Dona un rol (i, si cal, una classe) a un correu dins d'una escola. Si la
@@ -253,9 +281,13 @@ export async function assignRoleByEmail(
     classId?: number | null;
     displayName?: string | null;
     createdBy: string;
+    /** Només el super admin: pot moure gent d'una escola a una altra. */
+    anySchool?: boolean;
   },
 ): Promise<AssignOutcome> {
   const email = data.email.trim().toLowerCase();
+  if (!data.anySchool && (await belongsElsewhere(sql, data.schoolId, email)))
+    return "other_school";
   const classId = data.classId ?? null;
   const displayName = data.displayName?.trim() || null;
   const [profile] = await sql.unsafe(
@@ -462,7 +494,11 @@ export interface ImportResult {
   updated: number;
   invited: number;
   classesCreated: string[];
-  errors: { row: number; email: string; reason: "email" | "role" }[];
+  errors: {
+    row: number;
+    email: string;
+    reason: "email" | "role" | "school";
+  }[];
 }
 
 /**
@@ -474,6 +510,7 @@ export async function importMembers(
   schoolId: number,
   rows: ImportRow[],
   createdBy: string,
+  anySchool = false,
 ): Promise<ImportResult> {
   const { findOrCreateClassByName, listClassesBySchool } = await import("./classes.server");
   const before = new Set((await listClassesBySchool(sql, schoolId)).map((c) => c.id));
@@ -491,6 +528,11 @@ export async function importMembers(
     const role = normalizeRole(row.role);
     if (!role) {
       result.errors.push({ row: i + 1, email, reason: "role" });
+      continue;
+    }
+    // Abans de crear cap classe: un correu d'una altra escola no es toca.
+    if (!anySchool && (await belongsElsewhere(sql, schoolId, email))) {
+      result.errors.push({ row: i + 1, email, reason: "school" });
       continue;
     }
     const className = `${row.course.trim()} ${row.classroom.trim()}`.trim();
@@ -513,6 +555,7 @@ export async function importMembers(
       classId,
       displayName: row.name,
       createdBy,
+      anySchool,
     });
     if (outcome === "updated") result.updated++;
     else {

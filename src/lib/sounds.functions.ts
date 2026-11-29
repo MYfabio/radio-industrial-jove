@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Role } from "./settings.server";
 import type { SoundKind } from "./sounds.server";
 
 /** Només els sons de qui ha iniciat sessió: la galeria no es comparteix. */
@@ -67,13 +66,10 @@ export const deleteSoundFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { getSql } = await import("./podcasts.server");
     const { deleteSound } = await import("./sounds.server");
-    const { ensureSettingsSchema, getOrCreateProfile } = await import("./settings.server");
+    const { quiEs } = await import("./permisos.server");
     const sql = getSql();
     try {
-      await ensureSettingsSchema(sql);
-      const email = (context.claims.email as string | undefined) ?? "";
-      const profile = await getOrCreateProfile(sql, context.userId, email);
-      return await deleteSound(sql, data.id, context.userId, (profile.role as Role) === "coordinador");
+      return await deleteSound(sql, data.id, await quiEs(sql, context));
     } finally {
       await sql.end();
     }

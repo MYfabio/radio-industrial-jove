@@ -12,10 +12,26 @@ import type {
   PodcastRow,
   PublicPodcast,
 } from "./podcasts.server";
-import type { Role } from "./settings.server";
 import { describePgError } from "./pgError";
 
 export type { PodcastRow, PublicPodcast };
+
+/** Errors amb codi de podcasts.server, traduïts a la llengua de la petició. */
+async function describeError(err: unknown): Promise<string> {
+  const keys = {
+    INVALID_AUDIO: "invalidAudio",
+    INVALID_COVER: "invalidCover",
+    PODCAST_GONE: "podcastGone",
+    EDIT_FORBIDDEN: "editForbidden",
+    DELETE_FORBIDDEN: "deleteForbidden",
+    REVIEW_FORBIDDEN: "reviewForbidden",
+    REVIEW_INVALID: "reviewInvalid",
+  } as const;
+  const code = err instanceof Error ? err.message : "";
+  return code in keys
+    ? msg(keys[code as keyof typeof keys])
+    : describePgError(err);
+}
 
 /** Missatges d'error en la llengua de qui fa la petició. */
 async function msg(
@@ -67,7 +83,7 @@ export const insertPodcast = createServerFn({ method: "POST" })
         origin,
       });
     } catch (err) {
-      throw new Error(describePgError(err));
+      throw new Error(await describeError(err));
     } finally {
       await sql.end();
     }
@@ -97,23 +113,14 @@ export const updatePodcastFn = createServerFn({ method: "POST" })
   .inputValidator((input: UpdatePodcastInput) => input)
   .handler(async ({ context, data }) => {
     const { getSql, updatePodcastFields } = await import("./podcasts.server");
-    const { ensureSettingsSchema, getOrCreateProfile } =
-      await import("./settings.server");
+    const { quiEs } = await import("./permisos.server");
     const sql = getSql();
     try {
-      await ensureSettingsSchema(sql);
-      const email = (context.claims.email as string | undefined) ?? "";
-      const profile = await getOrCreateProfile(sql, context.userId, email);
+      const qui = await quiEs(sql, context);
       const { id, ...fields } = data;
-      return await updatePodcastFields(
-        sql,
-        id,
-        context.userId,
-        (profile.role as Role) === "coordinador",
-        fields,
-      );
+      return await updatePodcastFields(sql, id, qui, fields);
     } catch (err) {
-      throw new Error(describePgError(err));
+      throw new Error(await describeError(err));
     } finally {
       await sql.end();
     }
@@ -128,21 +135,13 @@ export const deletePodcastFn = createServerFn({ method: "POST" })
   .inputValidator((input: DeletePodcastInput) => input)
   .handler(async ({ context, data }) => {
     const { getSql, deletePodcastRow } = await import("./podcasts.server");
-    const { ensureSettingsSchema, getOrCreateProfile } =
-      await import("./settings.server");
+    const { quiEs } = await import("./permisos.server");
     const sql = getSql();
     try {
-      await ensureSettingsSchema(sql);
-      const email = (context.claims.email as string | undefined) ?? "";
-      const profile = await getOrCreateProfile(sql, context.userId, email);
-      return await deletePodcastRow(
-        sql,
-        data.id,
-        context.userId,
-        profile.role as Role,
-      );
+      const qui = await quiEs(sql, context);
+      return await deletePodcastRow(sql, data.id, qui);
     } catch (err) {
-      throw new Error(describePgError(err));
+      throw new Error(await describeError(err));
     } finally {
       await sql.end();
     }
@@ -291,27 +290,19 @@ export const fetchClassWall = createServerFn({ method: "GET" })
     },
   );
 
-/** Panell del mestre: pòdcasts de les classes pròpies (i de tota l'escola si ets coordinador). */
+/** Panell del mestre: pòdcasts del seu àmbit. */
 export const fetchAllPodcasts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { getSql, listAll } = await import("./podcasts.server");
-    const { ensureSettingsSchema, getOrCreateProfile } =
-      await import("./settings.server");
+    const { quiEs } = await import("./permisos.server");
     const sql = getSql();
     try {
-      await ensureSettingsSchema(sql);
-      const email = (context.claims.email as string | undefined) ?? "";
-      const profile = await getOrCreateProfile(sql, context.userId, email);
-      if ((profile.role as Role) === "alumne") {
+      const qui = await quiEs(sql, context);
+      if (qui.role === "alumne") {
         throw new Error(await msg("docentOnly"));
       }
-      return await listAll(
-        sql,
-        context.userId,
-        (profile.role as Role) === "coordinador",
-        profile.school_id,
-      );
+      return await listAll(sql, qui);
     } catch (err) {
       throw new Error(describePgError(err));
     } finally {
@@ -329,21 +320,25 @@ export interface ReviewInput {
 }
 
 export const reviewPodcastFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: ReviewInput) => input)
-  .handler(async ({ data }) => {
+  .handler(async ({ context, data }) => {
     const { getSql, reviewPodcast } = await import("./podcasts.server");
+    const { quiEs } = await import("./permisos.server");
     const sql = getSql();
     try {
+      const qui = await quiEs(sql, context);
       return await reviewPodcast(
         sql,
         data.id,
+        qui,
         data.status,
         data.teacherNote,
         data.publishAt,
         data.featured,
       );
     } catch (err) {
-      throw new Error(describePgError(err));
+      throw new Error(await describeError(err));
     } finally {
       await sql.end();
     }

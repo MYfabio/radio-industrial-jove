@@ -42,9 +42,10 @@ export const fetchMyFavoritePodcasts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { getSql, listFavoritesForUser } = await import("./podcasts.server");
+    const { quiEs } = await import("./permisos.server");
     const sql = getSql();
     try {
-      return await listFavoritesForUser(sql, context.userId);
+      return await listFavoritesForUser(sql, await quiEs(sql, context));
     } finally {
       await sql.end();
     }

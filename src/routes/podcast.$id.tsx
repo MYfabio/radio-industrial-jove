@@ -57,7 +57,7 @@ export const Route = createFileRoute("/podcast/$id")({
       { property: "og:description", content: description },
       { property: "og:url", content: url },
       { property: "og:site_name", content: radio },
-      { property: "og:audio", content: `${SITE_URL}/api/public/audio/${p.id}` },
+      { property: "og:audio", content: `${SITE_URL}${p.audio_src}` },
       {
         name: "twitter:card",
         content: p.has_cover_image ? "summary_large_image" : "summary",
@@ -66,7 +66,7 @@ export const Route = createFileRoute("/podcast/$id")({
     if (p.has_cover_image) {
       meta.push({
         property: "og:image",
-        content: `${SITE_URL}/api/public/cover/${p.id}`,
+        content: `${SITE_URL}${p.cover_src}`,
       });
     }
     return { meta };
@@ -151,7 +151,7 @@ function PodcastCard({
       >
         {p.has_cover_image ? (
           <img
-            src={`/api/public/cover/${p.id}`}
+            src={p.cover_src ?? undefined}
             alt=""
             className="size-full object-cover"
           />
@@ -183,7 +183,7 @@ function PodcastCard({
         <audio
           controls
           preload="metadata"
-          src={`/api/public/audio/${p.id}`}
+          src={p.audio_src}
           className="mt-6 w-full"
           onPlay={() => trackPlay(p.id)}
         />

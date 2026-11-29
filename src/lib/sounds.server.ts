@@ -4,6 +4,7 @@
  * per a qui l'ha pujat.
  */
 import type { Sql } from "./podcasts.server";
+import type { Qui } from "./permisos.server";
 import { sqlText, sqlInt, sqlBytea } from "./sqlLiteral";
 
 export type SoundKind = "efecte" | "musica";
@@ -79,11 +80,21 @@ export async function getSoundData(sql: Sql, id: number, ownerId: string) {
   return { data: row["data"] as Uint8Array, mime: row["mime"] as string };
 }
 
-export async function deleteSound(sql: Sql, id: number, requesterId: string, isCoordinador: boolean) {
-  const [row] = await sql.unsafe(`SELECT owner_user_id FROM sounds WHERE id = ${sqlInt(id)}`);
+export async function deleteSound(sql: Sql, id: number, qui: Qui) {
+  const [row] = await sql.unsafe(`
+    SELECT s.owner_user_id, o.school_id AS owner_school_id
+      FROM sounds s LEFT JOIN profiles o ON o.auth_user_id = s.owner_user_id
+     WHERE s.id = ${sqlInt(id)}
+  `);
   if (!row) return { ok: true };
-  if (row["owner_user_id"] !== requesterId && !isCoordinador) {
-    throw new Error("Només qui l'ha pujat (o el coordinador) pot esborrar aquest so.");
+  // El coordinador només pot esborrar sons de gent de la seva escola.
+  const coordinator =
+    qui.superAdmin ||
+    (qui.role === "coordinador" &&
+      qui.schoolId !== null &&
+      row["owner_school_id"] === qui.schoolId);
+  if (row["owner_user_id"] !== qui.userId && !coordinator) {
+    throw new Error("Només qui l'ha pujat (o el coordinador del seu centre) pot esborrar aquest so.");
   }
   await sql.unsafe(`DELETE FROM sounds WHERE id = ${sqlInt(id)}`);
   return { ok: true };

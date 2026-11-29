@@ -36,11 +36,6 @@ export const podcastWallMessages = defineMessages({
     es: "¡Enlace copiado!",
     en: "Link copied!",
   },
-  teacherNote: {
-    ca: "Comentari del mestre:",
-    es: "Comentario del docente:",
-    en: "Teacher's comment:",
-  },
   emptyDefault: {
     ca: "Encara no hi ha cap pòdcast aprovat.",
     es: "Todavía no hay ningún pódcast aprobado.",

@@ -217,6 +217,11 @@ export const panelsMessages = defineMessages({
     es: "fila {row}: correo no válido ({email})",
     en: "row {row}: invalid email ({email})",
   },
+  errorSchool: {
+    ca: "fila {row}: el correu és d'un altre centre ({email})",
+    es: "fila {row}: el correo es de otro centro ({email})",
+    en: "row {row}: the email belongs to another school ({email})",
+  },
   errorRole: {
     ca: "fila {row}: rol desconegut ({email})",
     es: "fila {row}: rol desconocido ({email})",

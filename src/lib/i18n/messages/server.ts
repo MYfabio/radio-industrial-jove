@@ -76,6 +76,11 @@ export const serverMessages = defineMessages({
     es: "Esta persona aún no ha iniciado sesión en la plataforma. Pídele que entre una vez con Google y vuelve a intentarlo.",
     en: "This person has not signed in yet. Ask them to sign in once with Google and try again.",
   },
+  otherSchool: {
+    ca: "Aquest correu és d'un altre centre. Només ho pot canviar l'administració de Ràdio Escolar.",
+    es: "Este correo es de otro centro. Solo lo puede cambiar la administración de Ràdio Escolar.",
+    en: "This email belongs to another school. Only the Ràdio Escolar administration can change it.",
+  },
   cannotChangeSelf: {
     ca: "No pots canviar el teu propi rol ni treure't de l'escola.",
     es: "No puedes cambiar tu propio rol ni quitarte del centro.",

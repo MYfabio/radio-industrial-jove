@@ -67,7 +67,7 @@ export function SchoolShowcase() {
               <div className="flex aspect-square items-center justify-center overflow-hidden bg-secondary text-4xl">
                 {p.has_cover_image ? (
                   <img
-                    src={`/api/public/cover/${p.id}`}
+                    src={p.cover_src ?? undefined}
                     alt=""
                     loading="lazy"
                     className="size-full object-cover transition-transform duration-200 group-hover:scale-105"

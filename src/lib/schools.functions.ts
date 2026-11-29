@@ -278,7 +278,7 @@ async function resolveManagedSchool(
   sql: import("./podcasts.server").Sql,
   context: { userId: string; claims: Record<string, unknown> },
   requestedSchoolId: number | undefined,
-): Promise<{ schoolId: number; userId: string }> {
+): Promise<{ schoolId: number; userId: string; superAdmin: boolean }> {
   const { ensureSettingsSchema, getOrCreateProfile, isSuperAdminEmail } =
     await import("./settings.server");
   const { ensureSchoolsSchema } = await import("./schools.server");
@@ -288,13 +288,14 @@ async function resolveManagedSchool(
   await ensureSchoolsSchema(sql);
   await ensureClassesSchema(sql);
   const profile = await getOrCreateProfile(sql, context.userId, email);
-  if (isSuperAdminEmail(email) && requestedSchoolId !== undefined) {
-    return { schoolId: requestedSchoolId, userId: context.userId };
+  const superAdmin = isSuperAdminEmail(email);
+  if (superAdmin && requestedSchoolId !== undefined) {
+    return { schoolId: requestedSchoolId, userId: context.userId, superAdmin };
   }
   if (profile.role !== "coordinador")
     throw new Error(await msg("coordinadorOnly"));
   if (profile.school_id === null) throw new Error(await msg("noSchool"));
-  return { schoolId: profile.school_id, userId: context.userId };
+  return { schoolId: profile.school_id, userId: context.userId, superAdmin };
 }
 
 /** Dona un rol a un correu (si encara no ha entrat mai, queda com a invitació pendent). */
@@ -307,7 +308,7 @@ export const assignRoleFn = createServerFn({ method: "POST" })
       await import("./schools.server");
     const sql = getSql();
     try {
-      const { schoolId, userId } = await resolveManagedSchool(
+      const { schoolId, userId, superAdmin } = await resolveManagedSchool(
         sql,
         context,
         data.schoolId,
@@ -324,7 +325,9 @@ export const assignRoleFn = createServerFn({ method: "POST" })
         email,
         role: data.role,
         createdBy: userId,
+        anySchool: superAdmin,
       });
+      if (outcome === "other_school") throw new Error(await msg("otherSchool"));
       return { outcome };
     } catch (err) {
       throw new Error(describePgError(err));
@@ -471,7 +474,7 @@ export const importMembersFn = createServerFn({ method: "POST" })
     const { importMembers } = await import("./schools.server");
     const sql = getSql();
     try {
-      const { schoolId, userId } = await resolveManagedSchool(
+      const { schoolId, userId, superAdmin } = await resolveManagedSchool(
         sql,
         context,
         data.schoolId,
@@ -491,7 +494,7 @@ export const importMembersFn = createServerFn({ method: "POST" })
       if (rows.length === 0) throw new Error(await msg("importEmpty"));
       if (rows.length > IMPORT_MAX_ROWS)
         throw new Error(await msg("importTooMany", { max: IMPORT_MAX_ROWS }));
-      return await importMembers(sql, schoolId, rows, userId);
+      return await importMembers(sql, schoolId, rows, userId, superAdmin);
     } catch (err) {
       throw new Error(describePgError(err));
     } finally {
@@ -570,11 +573,19 @@ export const setDocentFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const schoolId = await requireCoordinadorSchoolId(context);
     const { getSql } = await import("./podcasts.server");
-    const { setMemberRole } = await import("./schools.server");
+    const { setMemberRole, belongsElsewhere } =
+      await import("./schools.server");
+    const { isSuperAdminEmail } = await import("./settings.server");
     const sql = getSql();
     try {
       const email = data.email.trim().toLowerCase();
       if (!email.includes("@")) throw new Error(await msg("emailInvalid"));
+      const own = (context.claims["email"] as string | undefined) ?? "";
+      if (
+        !isSuperAdminEmail(own) &&
+        (await belongsElsewhere(sql, schoolId, email))
+      )
+        throw new Error(await msg("otherSchool"));
       const ok = await setMemberRole(sql, schoolId, email, "docent");
       if (!ok) throw new Error(await msg("notLoggedYet"));
       return { ok: true };

@@ -826,10 +826,14 @@ function ImportMembers({
               <ul className="ml-4 list-disc">
                 {result.errors.slice(0, 20).map((e) => (
                   <li key={`${e.row}-${e.email}`}>
-                    {t(e.reason === "email" ? "errorEmail" : "errorRole", {
-                      row: e.row,
-                      email: e.email,
-                    })}
+                    {t(
+                      e.reason === "email"
+                        ? "errorEmail"
+                        : e.reason === "school"
+                          ? "errorSchool"
+                          : "errorRole",
+                      { row: e.row, email: e.email },
+                    )}
                   </li>
                 ))}
               </ul>
