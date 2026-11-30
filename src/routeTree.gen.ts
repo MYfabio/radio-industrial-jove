@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdeuRouteImport } from './routes/adeu'
 import { Route as AjudaRouteImport } from './routes/ajuda'
+import { Route as ConeixRouteImport } from './routes/coneix'
 import { Route as CoordinadorRouteImport } from './routes/coordinador'
 import { Route as EspaiRouteImport } from './routes/espai'
 import { Route as EstudiRouteImport } from './routes/estudi'
@@ -43,6 +44,11 @@ const AdeuRoute = AdeuRouteImport.update({
 const AjudaRoute = AjudaRouteImport.update({
   id: '/ajuda',
   path: '/ajuda',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConeixRoute = ConeixRouteImport.update({
+  id: '/coneix',
+  path: '/coneix',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CoordinadorRoute = CoordinadorRouteImport.update({
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/adeu': typeof AdeuRoute
   '/ajuda': typeof AjudaRoute
+  '/coneix': typeof ConeixRoute
   '/coordinador': typeof CoordinadorRoute
   '/espai': typeof EspaiRoute
   '/estudi': typeof EstudiRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/adeu': typeof AdeuRoute
   '/ajuda': typeof AjudaRoute
+  '/coneix': typeof ConeixRoute
   '/coordinador': typeof CoordinadorRoute
   '/espai': typeof EspaiRoute
   '/estudi': typeof EstudiRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/adeu': typeof AdeuRoute
   '/ajuda': typeof AjudaRoute
+  '/coneix': typeof ConeixRoute
   '/coordinador': typeof CoordinadorRoute
   '/espai': typeof EspaiRoute
   '/estudi': typeof EstudiRoute
@@ -204,6 +213,7 @@ export interface FileRouteTypes {
     | '/'
     | '/adeu'
     | '/ajuda'
+    | '/coneix'
     | '/coordinador'
     | '/espai'
     | '/estudi'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/'
     | '/adeu'
     | '/ajuda'
+    | '/coneix'
     | '/coordinador'
     | '/espai'
     | '/estudi'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/'
     | '/adeu'
     | '/ajuda'
+    | '/coneix'
     | '/coordinador'
     | '/espai'
     | '/estudi'
@@ -271,6 +283,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdeuRoute: typeof AdeuRoute
   AjudaRoute: typeof AjudaRoute
+  ConeixRoute: typeof ConeixRoute
   CoordinadorRoute: typeof CoordinadorRoute
   EspaiRoute: typeof EspaiRoute
   EstudiRoute: typeof EstudiRoute
@@ -311,6 +324,13 @@ declare module '@tanstack/react-router' {
       path: '/ajuda'
       fullPath: '/ajuda'
       preLoaderRoute: typeof AjudaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/coneix': {
+      id: '/coneix'
+      path: '/coneix'
+      fullPath: '/coneix'
+      preLoaderRoute: typeof ConeixRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/coordinador': {
@@ -439,6 +459,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdeuRoute: AdeuRoute,
   AjudaRoute: AjudaRoute,
+  ConeixRoute: ConeixRoute,
   CoordinadorRoute: CoordinadorRoute,
   EspaiRoute: EspaiRoute,
   EstudiRoute: EstudiRoute,

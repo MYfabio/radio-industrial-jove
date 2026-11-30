@@ -3,7 +3,7 @@ import { SITE_URL } from "@/lib/siteConfig";
 
 // Privacitat, condicions, el mur, les ràdios d'escola i els pòdcasts porten `noindex`
 // (els pòdcasts són veus d'alumnat menor): no tenen lloc al mapa del lloc.
-const STATIC_PATHS = ["/", "/estudi", "/ajuda", "/registre"];
+const STATIC_PATHS = ["/", "/estudi", "/coneix", "/ajuda", "/registre"];
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {

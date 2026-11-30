@@ -18,6 +18,7 @@ import { SchoolShowcase } from "@/components/SchoolShowcase";
 import { SITE_NAME, siteTagline, SITE_URL } from "@/lib/siteConfig";
 import { langFromMatches, tr, useLang, useT, type Lang } from "@/lib/i18n";
 import { homeMessages as m } from "@/lib/i18n/messages/home";
+import { coneixMessages } from "@/lib/i18n/messages/coneix";
 
 /** L alta de centre es unica per a totes les apps i viu a aulaia.cat. */
 const ALTA_URL = "https://www.aulaia.cat/alta?app=radio-escolar";
@@ -137,6 +138,7 @@ const AUDIENCES = [
 
 function LandingPage() {
   const t = useT(m);
+  const tc = useT(coneixMessages);
   const { lang } = useLang();
   return (
     <main className="studio-bg min-h-screen">
@@ -186,6 +188,14 @@ function LandingPage() {
         </section>
 
         <SchoolShowcase />
+
+        <section className="mt-16 rounded-2xl border border-border bg-card p-5 text-center shadow-sm sm:mt-24">
+          <h2 className="text-base font-bold">{tc("title")}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{tc("intro")}</p>
+          <Link to="/coneix" className="mt-3 inline-block text-sm font-semibold text-accent hover:underline">
+            {tc("title")} →
+          </Link>
+        </section>
 
         {/* Què és, problema i perfil */}
         <section className="mt-16 grid gap-4 sm:mt-24 sm:grid-cols-2">
@@ -297,6 +307,9 @@ function LandingPage() {
           <span>{SITE_NAME} · {t("footerOpen")}</span>
           <Link to="/registre" className="hover:underline">
             {t("footerTeacherSignup")}
+          </Link>
+          <Link to="/coneix" className="hover:underline">
+            {tc("title")}
           </Link>
           <Link to="/ajuda" className="hover:underline">
             {t("footerHelp")}

@@ -390,12 +390,15 @@ export async function deleteUserData(
   await ensureDraftsSchema(sql);
   await ensureSoundsSchema(sql);
   await ensureFavoritesSchema(sql);
+  const { ensureQuizSchema } = await import("./quiz.server");
+  await ensureQuizSchema(sql);
 
   const id = sqlText(userId);
   await sql.begin(async (tx) => {
     await tx.unsafe(
       `UPDATE podcasts SET owner_user_id = NULL WHERE owner_user_id = ${id}`,
     );
+    await tx.unsafe(`DELETE FROM quiz_results WHERE auth_user_id = ${id}`);
     await tx.unsafe(`DELETE FROM favorites WHERE auth_user_id = ${id}`);
     // draft_segments penja de drafts amb ON DELETE CASCADE.
     await tx.unsafe(`DELETE FROM drafts WHERE owner_user_id = ${id}`);

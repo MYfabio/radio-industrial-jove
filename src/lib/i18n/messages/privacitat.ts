@@ -12,9 +12,9 @@ export const privacitatMessages = defineMessages({
     en: "Privacy policy",
   },
   updated: {
-    ca: "Darrera actualització: agost de 2026",
-    es: "Última actualización: agosto de 2026",
-    en: "Last updated: August 2026",
+    ca: "Darrera actualització: novembre de 2026",
+    es: "Última actualización: noviembre de 2026",
+    en: "Last updated: November 2026",
   },
 
   s1Title: {
@@ -57,6 +57,11 @@ export const privacitatMessages = defineMessages({
     ca: "Els pòdcasts que marques com a preferits.",
     es: "Los pódcasts que marcas como favoritos.",
     en: "The podcasts you mark as favourites.",
+  },
+  s2Li6: {
+    ca: "Els resultats del qüestionari de vocabulari (encerts, paraules fallades i data), que veu el professorat de la teva classe.",
+    es: "Los resultados del cuestionario de vocabulario (aciertos, palabras falladas y fecha), que ve el profesorado de tu clase.",
+    en: "Vocabulary quiz results (score, missed words and date), visible to your class teachers.",
   },
   s2Note: {
     ca: "Pots fer servir l'estudi de gravació i escoltar el mur sense iniciar sessió: no cal donar cap dada personal per gravar i publicar un pòdcast de manera anònima.",

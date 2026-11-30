@@ -192,6 +192,9 @@ export async function setClassSharing(
 }
 
 export async function deleteClass(sql: Sql, classId: number) {
+  const { ensureQuizSchema, deleteClassQuizResults } = await import("./quiz.server");
+  await ensureQuizSchema(sql);
+  await deleteClassQuizResults(sql, classId);
   await sql.unsafe(
     `UPDATE profiles SET class_id = NULL WHERE class_id = ${sqlInt(classId)}`,
   );

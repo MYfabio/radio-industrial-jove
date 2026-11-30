@@ -23,6 +23,7 @@ import {
   Save,
   FolderOpen,
   ArrowLeft,
+  BookOpen,
 } from "lucide-react";
 import { Waveform } from "@/components/Waveform";
 import { LevelMeter } from "@/components/LevelMeter";
@@ -32,6 +33,7 @@ import { LangToggle } from "@/components/LangToggle";
 import { AuthButton } from "@/components/AuthButton";
 import { Logo } from "@/components/Logo";
 import { WallLink } from "@/components/WallLink";
+import { coneixMessages } from "@/lib/i18n/messages/coneix";
 import { StudioMixer, useStudioAudio } from "@/components/StudioMixer";
 
 import { Button } from "@/components/ui/button";
@@ -132,6 +134,7 @@ function RadioStudio() {
   const { lang } = useLang();
   const t = useT(m);
   const tt = useT(tm);
+  const tc = useT(coneixMessages);
   const [status, setStatus] = useState<Status>("idle");
   const [seconds, setSeconds] = useState(0);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -852,6 +855,16 @@ function RadioStudio() {
             <ThemeToggle />
             <LangToggle />
             <AuthButton />
+            <Link
+              to="/coneix"
+              target="_blank"
+              title={tc("title")}
+              aria-label={tc("title")}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-secondary"
+            >
+              <BookOpen className="size-3.5" />
+              <span className="hidden sm:inline">{tc("title")}</span>
+            </Link>
             <WallLink
               className="hidden rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-secondary sm:inline-flex">
               {t("classWall")}

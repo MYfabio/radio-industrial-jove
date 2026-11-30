@@ -18,12 +18,15 @@ import {
   Link2,
   Trash2,
   LayoutDashboard,
+  ListChecks,
   Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { QuizResults } from "@/components/QuizResults";
+import { coneixMessages } from "@/lib/i18n/messages/coneix";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
@@ -705,6 +708,7 @@ function DashboardMount({ onGoClasses }: { onGoClasses: () => void }) {
 
 function TeacherPanel() {
   const t = useT(m);
+  const tq = useT(coneixMessages);
   const { user, role, loading: authLoading } = useAuth();
   const qc = useQueryClient();
   const list = useServerFn(fetchAllPodcasts);
@@ -721,7 +725,7 @@ function TeacherPanel() {
     // Recorda la darrera pestanya (després d'hidratar, perquè l'SSR coincideixi).
     try {
       const saved = window.localStorage.getItem("radio-mestre-tab");
-      if (saved === "revisar" || saved === "classes" || saved === "quadre")
+      if (saved === "revisar" || saved === "classes" || saved === "quadre" || saved === "questionari")
         setTab(saved);
     } catch {
       // Sense localStorage comencem a "Revisar".
@@ -870,10 +874,20 @@ function TeacherPanel() {
               >
                 <LayoutDashboard className="size-4" /> {t("tabDashboard")}
               </TabsTrigger>
+              <TabsTrigger
+                value="questionari"
+                className="gap-1.5 rounded-xl px-4 py-2"
+              >
+                <ListChecks className="size-4" /> {tq("tabQuiz")}
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="classes">
               <ClassesPanel schoolSlug={school?.slug ?? null} />
+            </TabsContent>
+
+            <TabsContent value="questionari">
+              <QuizResults />
             </TabsContent>
 
             <TabsContent value="quadre">

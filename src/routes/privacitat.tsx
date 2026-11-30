@@ -71,6 +71,7 @@ function PrivacyPage() {
               <li>{t("s2Li3")}</li>
               <li>{t("s2Li4")}</li>
               <li>{t("s2Li5")}</li>
+              <li>{t("s2Li6")}</li>
             </ul>
             <p className="mt-2 text-muted-foreground">{t("s2Note")}</p>
           </section>
