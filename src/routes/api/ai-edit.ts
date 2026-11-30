@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { avisarFallada, dinsDelLimit, motiuDeExcepcio, motiuDeResposta } from "../../lib/iaFallades.server";
+import { registrarTokens } from "../../lib/iaTokens.server";
 
 /** Àudio màxim que s'envia a la IA (un pòdcast escolar en WAV de pocs minuts). */
 const MAX_AUDIO_BYTES = 40 * 1024 * 1024;
@@ -106,7 +107,9 @@ export const Route = createFileRoute("/api/ai-edit")({
 
         const data = (await geminiRes.json()) as {
           candidates?: { content?: { parts?: { text?: string }[] } }[];
+          usageMetadata?: { promptTokenCount?: number; cachedContentTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
         };
+        registrarTokens(model, data.usageMetadata);
         const raw = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
         if (raw === "{}" || !raw.trim()) avisarFallada("buida", model);
 

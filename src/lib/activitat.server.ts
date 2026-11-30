@@ -7,7 +7,8 @@
  * La connexió no admet paràmetres (pooler): els instants van com a literals ISO.
  */
 import { getSql, type Sql } from "./podcasts.server";
-import { construirDominis, dominiCentre, hiHaActivitat, horesTancades, type Domini, type FilaActius } from "./activitatXifres";
+import { construirDominis, dominiCentre, hiHaActivitat, horesTancades, type Domini, type FilaActius, type FilaIA } from "./activitatXifres";
+import { ensureIaTokensSchema } from "./iaTokens.server";
 
 const URL_INFORME = process.env["AULAIA_ACTIVITAT_URL"] || "https://www.aulaia.cat/api/activitat";
 const HORA_MS = 3_600_000;
@@ -38,6 +39,10 @@ export function consultaActius(inici: Date): string {
     GROUP BY 1`;
 }
 
+export function consultaTokens(inici: Date): string {
+  return `SELECT domini, model, sum(entrada)::bigint AS entrada, sum(sortida)::bigint AS sortida FROM ia_tokens_hora WHERE hora = ${lit(inici)} GROUP BY 1, 2`;
+}
+
 export async function xifresDeLHora(sql: Sql, inici: Date): Promise<Domini[]> {
   const files = (await sql.unsafe(consultaActius(inici))) as unknown as { domini_o_correu: string | null; hora: number; dia: number }[];
   const perDomini = new Map<string, FilaActius>();
@@ -49,7 +54,10 @@ export async function xifresDeLHora(sql: Sql, inici: Date): Promise<Domini[]> {
     f.actiusDia += Number(r.dia);
     perDomini.set(domini, f);
   }
-  return construirDominis([...perDomini.values()], []);
+  await ensureIaTokensSchema(sql);
+  const tokens = (await sql.unsafe(consultaTokens(inici))) as unknown as { domini: string; model: string; entrada: string; sortida: string }[];
+  const ia: FilaIA[] = tokens.map((t) => ({ domini: t.domini, model: t.model, entrada: Number(t.entrada), sortida: Number(t.sortida) }));
+  return construirDominis([...perDomini.values()], ia);
 }
 
 /** `inici`: inici d'una hora ja tancada. No llança mai. */
