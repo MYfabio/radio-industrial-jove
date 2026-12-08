@@ -424,6 +424,8 @@ export const deleteUserFn = createServerFn({ method: "POST" })
       await sql.end();
     }
     if (!deleted) throw new Error(await msg("userNotFound"));
+    const { dominiDe, enviarAvis } = await import("./avisos");
+    await enviarAvis({ tipus: "baixa", centre: dominiDe(deleted.email), datos: { usuaris: 1 } });
 
     let authDeleted = false;
     if (process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
