@@ -229,9 +229,9 @@ export const homeMessages = defineMessages({
     en: "Templates and scripts so no student is left staring at a blank page.",
   },
   studentsPoint3: {
-    ca: "Galeria de sons compartida amb tota la classe.",
-    es: "Galería de sonidos compartida con toda la clase.",
-    en: "A sound gallery shared with the whole class.",
+    ca: "Biblioteca de sons personal: puja-hi els teus efectes i músiques.",
+    es: "Biblioteca de sonidos personal: sube tus efectos y músicas.",
+    en: "A personal sound library for your own effects and music.",
   },
   studentsPoint4: {
     ca: 'Amb Google: "El meu espai" per gestionar els teus pòdcasts i preferits.',
@@ -276,9 +276,9 @@ export const homeMessages = defineMessages({
     en: "Cover art from a Canva template",
   },
   featureSounds: {
-    ca: "Galeria de sons compartida",
-    es: "Galería de sonidos compartida",
-    en: "Shared sound gallery",
+    ca: "Biblioteca de sons personal",
+    es: "Biblioteca de sonidos personal",
+    en: "Personal sound library",
   },
   featurePrivate: {
     ca: "Mur privat de l'escola per defecte",

@@ -40,9 +40,9 @@ export const termesMessages = defineMessages({
     en: "Do not publish other people's personal data (addresses, phone numbers, etc.) without their permission.",
   },
   s2Li3: {
-    ca: "Els sons i la música de la galeria compartida s'han de fer servir amb bon criteri i respecte.",
-    es: "Los sonidos y la música de la galería compartida deben usarse con buen criterio y respeto.",
-    en: "Sounds and music from the shared gallery must be used with good judgement and respect.",
+    ca: "Els sons i la música que puges a la teva biblioteca s'han de fer servir amb bon criteri i respecte.",
+    es: "Los sonidos y la música que subes a tu biblioteca deben usarse con buen criterio y respeto.",
+    en: "Sounds and music you upload to your library must be used with good judgement and respect.",
   },
   s2Li4: {
     ca: "El professorat revisa cada pòdcast abans que es publiqui a qualsevol mur.",

@@ -36,7 +36,6 @@ export const fetchSoundDataFn = createServerFn({ method: "POST" })
 export interface UploadSoundInput {
   name: string;
   emoji: string;
-  mime: string;
   kind: SoundKind;
   dataBase64: string;
 }
@@ -51,6 +50,26 @@ export const uploadSoundFn = createServerFn({ method: "POST" })
     const sql = getSql();
     try {
       return await createSound(sql, { ...data, ownerId: context.userId });
+    } finally {
+      await sql.end();
+    }
+  });
+
+export interface UpdateSoundInput {
+  id: number;
+  name: string;
+  kind: SoundKind;
+}
+
+export const updateSoundFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: UpdateSoundInput) => input)
+  .handler(async ({ context, data }) => {
+    const { getSql } = await import("./podcasts.server");
+    const { updateSound } = await import("./sounds.server");
+    const sql = getSql();
+    try {
+      return await updateSound(sql, { ...data, ownerId: context.userId });
     } finally {
       await sql.end();
     }

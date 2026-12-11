@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { User, Loader2, Pencil, Trash2, Check, X, Heart, Clock, Play } from "lucide-react";
+import { User, Loader2, Pencil, Trash2, Check, X, Heart, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,13 +10,13 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LangToggle } from "@/components/LangToggle";
 import { AuthButton } from "@/components/AuthButton";
+import { DeleteButton } from "@/components/DeleteButton";
+import { SoundLibrary } from "@/components/SoundLibrary";
 import { useAuth } from "@/lib/auth";
 import { fetchMyPodcasts, updatePodcastFn, deletePodcastFn, type PodcastRow } from "@/lib/podcasts.functions";
 import { fetchMyFavoritePodcasts, toggleFavoriteFn } from "@/lib/favorites.functions";
 import { fetchDraftsFn, deleteDraftFn } from "@/lib/drafts.functions";
 import type { DraftRow } from "@/lib/drafts.server";
-import { fetchSounds, fetchSoundDataFn, deleteSoundFn } from "@/lib/sounds.functions";
-import type { SoundRow } from "@/lib/sounds.server";
 import { SITE_NAME } from "@/lib/siteConfig";
 import { langFromMatches, localeOf, tr, useLang, useT } from "@/lib/i18n";
 import { espaiMessages as m } from "@/lib/i18n/messages/espai";
@@ -218,46 +218,6 @@ function FavoriteCard({ p, onRemoved }: { p: PodcastRow; onRemoved: () => void }
   );
 }
 
-/** «Esborra» amb confirmació, com a la targeta d'un pòdcast. */
-function DeleteButton({ onDelete }: { onDelete: () => Promise<unknown> }) {
-  const t = useT(m);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const doDelete = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await onDelete();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("deleteFailed"));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      {confirm ? (
-        <>
-          <span className="text-sm text-muted-foreground">{t("confirmQuestion")}</span>
-          <Button size="sm" variant="destructive" onClick={() => void doDelete()} disabled={busy}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />} {t("confirmDelete")}
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setConfirm(false)} disabled={busy}>
-            {t("cancel")}
-          </Button>
-        </>
-      ) : (
-        <Button size="sm" variant="destructive" onClick={() => setConfirm(true)}>
-          <Trash2 className="size-4" /> {t("delete")}
-        </Button>
-      )}
-      {error && <span className="text-sm text-destructive-foreground">{error}</span>}
-    </>
-  );
-}
-
 function DraftCard({ d, onChanged }: { d: DraftRow; onChanged: () => void }) {
   const del = useServerFn(deleteDraftFn);
   const t = useT(m);
@@ -292,66 +252,6 @@ function DraftCard({ d, onChanged }: { d: DraftRow; onChanged: () => void }) {
   );
 }
 
-function SoundCard({ s, onChanged }: { s: SoundRow; onChanged: () => void }) {
-  const del = useServerFn(deleteSoundFn);
-  const fetchData = useServerFn(fetchSoundDataFn);
-  const t = useT(m);
-  const [url, setUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!url) return;
-    return () => URL.revokeObjectURL(url);
-  }, [url]);
-
-  // L'àudio no es baixa fins que es demana: la llista pot tenir molts sons.
-  const listen = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { dataBase64 } = await fetchData({ data: { id: s.id } });
-      const bytes = Uint8Array.from(atob(dataBase64), (c) => c.charCodeAt(0));
-      setUrl(URL.createObjectURL(new Blob([bytes], { type: s.mime })));
-    } catch {
-      setError(t("playFailed"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <article className="rounded-2xl border border-border bg-card p-4">
-      <div className="flex flex-wrap items-start gap-3">
-        <span className="flex size-14 items-center justify-center rounded-xl bg-primary/15 text-2xl" aria-hidden="true">
-          {s.emoji}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-bold">{s.name}</h3>
-          <p className="text-sm text-muted-foreground">
-            {t(s.kind === "musica" ? "kindMusic" : "kindEffect")}
-          </p>
-        </div>
-      </div>
-      {url && <audio controls autoPlay src={url} className="mt-3 w-full" />}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {!url && (
-          <Button size="sm" variant="secondary" onClick={() => void listen()} disabled={loading}>
-            {loading ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} {t("listen")}
-          </Button>
-        )}
-        <DeleteButton
-          onDelete={async () => {
-            await del({ data: { id: s.id } });
-            onChanged();
-          }}
-        />
-        {error && <span className="text-sm text-destructive-foreground">{error}</span>}
-      </div>
-    </article>
-  );
-}
-
 function MySpace() {
   const { user, loading: authLoading } = useAuth();
   const t = useT(m);
@@ -359,7 +259,11 @@ function MySpace() {
   const listMine = useServerFn(fetchMyPodcasts);
   const listFav = useServerFn(fetchMyFavoritePodcasts);
   const listDrafts = useServerFn(fetchDraftsFn);
-  const listSounds = useServerFn(fetchSounds);
+  const [tab, setTab] = useState("mine");
+  useEffect(() => {
+    // L'estudi enllaça directament a la biblioteca de sons.
+    if (window.location.hash === "#sons") setTab("sounds");
+  }, []);
 
   const { data: mine, isLoading: loadingMine } = useQuery({
     queryKey: ["espai", "podcasts"],
@@ -373,22 +277,16 @@ function MySpace() {
   });
 
   // Les claus porten l'usuari: en un ordinador compartit no han de quedar a la vista
-  // els projectes ni els sons de qui hi havia abans.
+  // els projectes de qui hi havia abans.
   const { data: drafts, isLoading: loadingDrafts } = useQuery({
     queryKey: ["espai", "drafts", user?.id],
     queryFn: () => listDrafts({}),
-    enabled: !!user,
-  });
-  const { data: sounds, isLoading: loadingSounds } = useQuery({
-    queryKey: ["espai", "sounds", user?.id],
-    queryFn: () => listSounds({}),
     enabled: !!user,
   });
 
   const refreshMine = () => void qc.invalidateQueries({ queryKey: ["espai", "podcasts"] });
   const refreshFav = () => void qc.invalidateQueries({ queryKey: ["espai", "favorites"] });
   const refreshDrafts = () => void qc.invalidateQueries({ queryKey: ["espai", "drafts"] });
-  const refreshSounds = () => void qc.invalidateQueries({ queryKey: ["espai", "sounds"] });
 
   if (authLoading) {
     return (
@@ -431,7 +329,7 @@ function MySpace() {
           </span>
         </header>
 
-        <Tabs defaultValue="mine">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="h-auto flex-wrap justify-start">
             <TabsTrigger value="mine">{t("tabMine")}</TabsTrigger>
             <TabsTrigger value="drafts">{t("tabDrafts")}</TabsTrigger>
@@ -481,23 +379,8 @@ function MySpace() {
             ))}
           </TabsContent>
 
-          <TabsContent value="sounds" className="mt-4 space-y-4">
-            {loadingSounds && (
-              <p className="flex items-center gap-2 text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" /> {t("loading")}
-              </p>
-            )}
-            {!loadingSounds && (sounds?.length ?? 0) === 0 && (
-              <p className="rounded-2xl border border-dashed border-border p-6 text-center text-muted-foreground">
-                {t("emptySounds")}
-              </p>
-            )}
-            {(sounds?.length ?? 0) > 0 && (
-              <p className="text-sm text-muted-foreground">{t("soundsHint")}</p>
-            )}
-            {sounds?.map((s) => (
-              <SoundCard key={s.id} s={s} onChanged={refreshSounds} />
-            ))}
+          <TabsContent value="sounds" className="mt-4">
+            <SoundLibrary />
           </TabsContent>
 
           <TabsContent value="favorites" className="mt-4 space-y-4">

@@ -49,9 +49,9 @@ export const privacitatMessages = defineMessages({
     en: "The podcasts you record and publish: audio, title, description, category and cover art.",
   },
   s2Li4: {
-    ca: "Els sons que puges a la galeria compartida de la classe.",
-    es: "Los sonidos que subes a la galería compartida de la clase.",
-    en: "The sounds you upload to the class's shared gallery.",
+    ca: "Els sons que puges a la teva biblioteca personal.",
+    es: "Los sonidos que subes a tu biblioteca personal.",
+    en: "The sounds you upload to your personal library.",
   },
   s2Li5: {
     ca: "Els pòdcasts que marques com a preferits.",

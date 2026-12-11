@@ -123,19 +123,11 @@ export const espaiMessages = defineMessages({
   },
 
   // Sons propis (la galeria personal de l'estudi)
-  tabSounds: { ca: "Els meus sons", es: "Mis sonidos", en: "My sounds" },
-  emptySounds: {
-    ca: "Encara no has pujat cap so. Puja'n des de l'estudi i els trobaràs aquí.",
-    es: "Aún no has subido ningún sonido. Súbelos desde el estudio y los encontrarás aquí.",
-    en: "You haven't uploaded any sounds yet. Upload them from the studio and you'll find them here.",
+  tabSounds: {
+    ca: "Biblioteca de sons",
+    es: "Biblioteca de sonidos",
+    en: "Sound library",
   },
-  soundsHint: {
-    ca: "Els sons nous es pugen des de l'estudi.",
-    es: "Los sonidos nuevos se suben desde el estudio.",
-    en: "New sounds are uploaded from the studio.",
-  },
-  kindEffect: { ca: "Efecte", es: "Efecto", en: "Effect" },
-  kindMusic: { ca: "Música", es: "Música", en: "Music" },
   listen: { ca: "Escolta", es: "Escuchar", en: "Listen" },
   playFailed: {
     ca: "No s'ha pogut carregar el so.",

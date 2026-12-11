@@ -55,15 +55,17 @@ import {
   type BgHandle,
 } from "@/lib/bgMusic";
 import { encodeMp3, safeFileName } from "@/lib/mp3";
-import { playBuffer, randomEmoji } from "@/lib/customSounds";
+import { playBuffer } from "@/lib/customSounds";
 import { blobToBase64 } from "@/lib/publishPodcast";
 import {
   fetchSounds,
   fetchSoundDataFn,
-  uploadSoundFn,
   deleteSoundFn,
 } from "@/lib/sounds.functions";
 import type { SoundRow, SoundKind } from "@/lib/sounds.server";
+import { uploadSounds } from "@/lib/uploadSounds";
+import { LIMIT_PARAMS, formatMb, soundUsage } from "@/lib/soundLimits";
+import { sonsMessages } from "@/lib/i18n/messages/sons";
 import {
   fetchDraftsFn,
   saveDraftFn,
@@ -76,7 +78,7 @@ import { joinSegments } from "@/lib/joinSegments";
 import { useAuth } from "@/lib/auth";
 import { TEMPLATES, type PodcastTemplate } from "@/lib/podcastTemplates";
 import { printTemplateGuide } from "@/lib/printTemplate";
-import { langFromMatches, tr, useLang, useT } from "@/lib/i18n";
+import { langFromMatches, localeOf, tr, useLang, useT } from "@/lib/i18n";
 import {
   estudiMessages as m,
   estudiTemplateMessages as tm,
@@ -135,6 +137,7 @@ function RadioStudio() {
   const t = useT(m);
   const tt = useT(tm);
   const tc = useT(coneixMessages);
+  const ts = useT(sonsMessages);
   const [status, setStatus] = useState<Status>("idle");
   const [seconds, setSeconds] = useState(0);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -331,7 +334,11 @@ function RadioStudio() {
     // La galeria és de cada alumne: en canviar de sessió no en queda res a la vista.
     setSounds([]);
     bufferCache.current.clear();
-    if (userId) refreshSounds();
+    if (!userId) return;
+    refreshSounds();
+    // La biblioteca es gestiona en una altra pestanya: en tornar, es posa al dia.
+    window.addEventListener("focus", refreshSounds);
+    return () => window.removeEventListener("focus", refreshSounds);
   }, [userId, refreshSounds]);
 
   const loadSoundBuffer = async (ctx: AudioContext, soundId: number) => {
@@ -379,56 +386,17 @@ function RadioStudio() {
       return;
     }
 
-    setUploadStatus(
-      t(list.length > 1 ? "uploadingMany" : "uploadingOne", {
-        count: list.length,
-      }),
+    setUploadStatus(ts("uploading"));
+    const { added, rejected } = await uploadSounds(
+      list,
+      uploadKind,
+      soundUsage(sounds),
+      lang,
     );
-
-    let addedCount = 0;
-    const rejected: string[] = [];
-
-    for (const file of list) {
-      const isAudio =
-        file.type.startsWith("audio/") ||
-        /\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(file.name);
-      if (!isAudio) {
-        rejected.push(t("rejectedNotAudio", { name: file.name }));
-        continue;
-      }
-      if (file.size > 8 * 1024 * 1024) {
-        rejected.push(t("rejectedTooBig", { name: file.name }));
-        continue;
-      }
-      try {
-        const dataBase64 = await blobToBase64(file);
-        await uploadSoundFn({
-          data: {
-            name:
-              file.name.replace(/\.[^.]+$/, "").slice(0, 24) ||
-              t("defaultSoundName"),
-            emoji: uploadKind === "musica" ? "🎵" : randomEmoji(),
-            mime: file.type || "audio/mpeg",
-            kind: uploadKind,
-            dataBase64,
-          },
-        });
-        addedCount += 1;
-      } catch {
-        rejected.push(t("rejectedUploadFailed", { name: file.name }));
-      }
-    }
-
-    if (addedCount > 0) refreshSounds();
-    setUploadStatus(
-      addedCount > 0
-        ? t(addedCount > 1 ? "uploadedMany" : "uploadedOne", {
-            count: addedCount,
-          })
-        : null,
-    );
+    if (added > 0) refreshSounds();
+    setUploadStatus(added > 0 ? ts("uploaded", { count: added }) : null);
     if (rejected.length > 0)
-      setError(t("rejectedSummary", { list: rejected.join(", ") }));
+      setError(ts("rejected", { list: rejected.join(", ") }));
     if (fileInputRef.current) fileInputRef.current.value = "";
     window.setTimeout(() => setUploadStatus(null), 4000);
   };
@@ -831,6 +799,8 @@ function RadioStudio() {
   const isLive = status === "recording" || status === "paused";
   /** Gravant (o en pausa, o al compte enrere): només el guió i els sons. */
   const recView = isLive || countdown !== null;
+  // Gravant, els controls de pujada s'amaguen per no fer nosa.
+  const canUpload = !recView || showAdvanced;
   const focusHidden = recView ? "hidden" : "";
   // Gravant, tot ha de cabre en una pantalla: targetes compactes i xips grans.
   const card = recView ? "p-3" : "p-4";
@@ -1457,7 +1427,7 @@ function RadioStudio() {
                   }`}
                 >
                   <h3 className="text-sm font-semibold">{t("classSounds")}</h3>
-                  {showAdvanced && (
+                  {canUpload && (
                     <Button
                       size="sm"
                       variant="secondary"
@@ -1484,7 +1454,30 @@ function RadioStudio() {
                   {!user && ` ${t("galleryLoginHint")}`}
                 </p>
 
-                {showAdvanced && (
+                {user && canUpload && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {ts("usage", {
+                      count: sounds.length,
+                      used: formatMb(
+                        soundUsage(sounds).bytes,
+                        localeOf(lang),
+                      ),
+                      ...LIMIT_PARAMS,
+                    })}{" "}
+                    ·{" "}
+                    {/* En una altra pestanya: aquí hi pot haver una gravació sense desar. */}
+                    <a
+                      href="/espai#sons"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-accent hover:underline"
+                    >
+                      {ts("manage")}
+                    </a>
+                  </p>
+                )}
+
+                {canUpload && (
                   <>
                     <div className="mt-2 flex gap-1.5 text-xs">
                       <button

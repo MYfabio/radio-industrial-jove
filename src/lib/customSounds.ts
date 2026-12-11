@@ -1,6 +1,6 @@
 /**
- * Utilitats per reproduir sons pujats (la llista en si viu ara a la galeria
- * compartida a Railway Postgres — vegeu sounds.functions.ts).
+ * Utilitats per reproduir sons pujats (la llista en si viu a la biblioteca
+ * personal de cada alumne a Railway Postgres — vegeu sounds.functions.ts).
  */
 import { applyEnvelope, type PlayOptions } from "@/lib/soundEffects";
 

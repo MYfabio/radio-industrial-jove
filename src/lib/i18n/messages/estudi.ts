@@ -217,7 +217,7 @@ export const estudiMessages = defineMessages({
     en: "A subtle rhythmic pulse for news and interviews.",
   },
 
-  // Sons de la classe (galeria compartida)
+  // Sons propis (biblioteca personal)
   classSounds: {
     ca: "Els meus sons",
     es: "Mis sonidos",
@@ -395,50 +395,9 @@ export const estudiMessages = defineMessages({
     en: "Drop several sounds here at once (or click to choose them).",
   },
   loginToUpload: {
-    ca: "Inicia sessió amb Google per afegir sons a la galeria compartida de la classe.",
-    es: "Inicia sesión con Google para añadir sonidos a la galería compartida de la clase.",
-    en: "Sign in with Google to add sounds to the class's shared gallery.",
-  },
-  uploadingOne: {
-    ca: "Pujant {count} so...",
-    es: "Subiendo {count} sonido...",
-    en: "Uploading {count} sound...",
-  },
-  uploadingMany: {
-    ca: "Pujant {count} sons...",
-    es: "Subiendo {count} sonidos...",
-    en: "Uploading {count} sounds...",
-  },
-  rejectedNotAudio: {
-    ca: "{name} (no és àudio)",
-    es: "{name} (no es audio)",
-    en: "{name} (not an audio file)",
-  },
-  rejectedTooBig: {
-    ca: "{name} (més de 8 MB)",
-    es: "{name} (más de 8 MB)",
-    en: "{name} (over 8 MB)",
-  },
-  rejectedUploadFailed: {
-    ca: "{name} (no s'ha pogut pujar)",
-    es: "{name} (no se ha podido subir)",
-    en: "{name} (could not be uploaded)",
-  },
-  defaultSoundName: { ca: "El meu so", es: "Mi sonido", en: "My sound" },
-  uploadedOne: {
-    ca: "Fet! S'han afegit {count} so a la galeria.",
-    es: "¡Hecho! Se ha añadido {count} sonido a la galería.",
-    en: "Done! {count} sound was added to the gallery.",
-  },
-  uploadedMany: {
-    ca: "Fet! S'han afegit {count} sons a la galeria.",
-    es: "¡Hecho! Se han añadido {count} sonidos a la galería.",
-    en: "Done! {count} sounds were added to the gallery.",
-  },
-  rejectedSummary: {
-    ca: "No s'han pogut afegir: {list}.",
-    es: "No se han podido añadir: {list}.",
-    en: "Could not add: {list}.",
+    ca: "Inicia sessió amb Google per afegir sons a la teva biblioteca.",
+    es: "Inicia sesión con Google para añadir sonidos a tu biblioteca.",
+    en: "Sign in with Google to add sounds to your library.",
   },
 
   // Errors
