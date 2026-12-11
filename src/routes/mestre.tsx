@@ -106,6 +106,19 @@ function joinLink(code: string): string {
   return `${origin}/uneix/${code}`;
 }
 
+/**
+ * Valor per a un camp datetime-local, en hora local. La base de dades retorna
+ * les dates com a Date (no com a text), i aquí pot arribar de totes dues formes.
+ */
+function toLocalInput(value: string | Date | null): string {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+}
+
 function Row({ p, onSaved }: { p: PodcastRow; onSaved: () => void }) {
   const t = useT(m);
   const { lang } = useLang();
@@ -114,7 +127,7 @@ function Row({ p, onSaved }: { p: PodcastRow; onSaved: () => void }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [note, setNote] = useState(p.teacher_note ?? "");
   const [when, setWhen] = useState(
-    p.publish_at ? p.publish_at.slice(0, 16) : "",
+    toLocalInput(p.publish_at),
   );
   const [featured, setFeatured] = useState(!!p.featured);
   const [busy, setBusy] = useState<string | null>(null);
