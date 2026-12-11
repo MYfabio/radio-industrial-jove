@@ -139,14 +139,7 @@ export function AuthButton() {
               {classId ? t("myClasses") : t("joinClass")}
             </DropdownMenuItem>
           )}
-          {role === "alumne" && (
-            <DropdownMenuItem asChild>
-              <Link to="/registre">
-                <GraduationCap className="size-4" /> {t("wantDocent")}
-              </Link>
-            </DropdownMenuItem>
-          )}
-          {role !== "coordinador" && (
+          {role === "docent" && (
             <DropdownMenuItem asChild>
               <Link to="/registre">
                 <School className="size-4" /> {t("wantSchool")}

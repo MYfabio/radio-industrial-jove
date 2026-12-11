@@ -29,11 +29,6 @@ export const authButtonMessages = defineMessages({
     en: "Join a class",
   },
   myClasses: { ca: "Les meves classes", es: "Mis clases", en: "My classes" },
-  wantDocent: {
-    ca: "Vull ser docent",
-    es: "Quiero ser docente",
-    en: "I want to be a teacher",
-  },
   wantSchool: {
     ca: "Vull donar d'alta un centre",
     es: "Quiero dar de alta un centro",
