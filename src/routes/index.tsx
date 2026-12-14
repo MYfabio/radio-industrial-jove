@@ -8,6 +8,7 @@ import {
   Radio,
   Palette,
   ArrowRight,
+  ExternalLink,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LangToggle } from "@/components/LangToggle";
@@ -15,7 +16,12 @@ import { AuthButton } from "@/components/AuthButton";
 import { Logo } from "@/components/Logo";
 import { WallLink } from "@/components/WallLink";
 import { SchoolShowcase } from "@/components/SchoolShowcase";
-import { SITE_NAME, siteTagline, SITE_URL } from "@/lib/siteConfig";
+import {
+  SITE_NAME,
+  siteTagline,
+  SITE_URL,
+  CANVA_COVER_TEMPLATE_URL,
+} from "@/lib/siteConfig";
 import { langFromMatches, tr, useLang, useT, type Lang } from "@/lib/i18n";
 import { homeMessages as m } from "@/lib/i18n/messages/home";
 import { coneixMessages } from "@/lib/i18n/messages/coneix";
@@ -256,9 +262,15 @@ function LandingPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium">
             <Wand2 className="size-3.5 text-accent" /> {t("featureAi")}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium">
+          <a
+            href={CANVA_COVER_TEMPLATE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-card px-3 py-1.5 text-xs font-medium underline-offset-4 hover:bg-accent/10 hover:underline"
+          >
             <Palette className="size-3.5 text-accent" /> {t("featureCovers")}
-          </span>
+            <ExternalLink className="size-3 text-muted-foreground" aria-hidden />
+          </a>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium">
             <Users className="size-3.5 text-accent" /> {t("featureSounds")}
           </span>
