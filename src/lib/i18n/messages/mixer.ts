@@ -20,6 +20,22 @@ export const mixerMessages = defineMessages({
 
   micsTitle: { ca: "Micròfons", es: "Micrófonos", en: "Microphones" },
   micN: { ca: "Micro {n}", es: "Micro {n}", en: "Mic {n}" },
+  headsetN: { ca: "Casc {n}", es: "Casco {n}", en: "Headset {n}" },
+  meterHint: {
+    ca: "Prem «Prova els micros» i parla: la barra del teu casc s'ha de moure.",
+    es: "Pulsa «Probar los micros» y habla: la barra de tu casco se tiene que mover.",
+    en: "Press “Test the mics” and talk: your headset's bar should move.",
+  },
+  advanced: {
+    ca: "Opcions avançades (docent)",
+    es: "Opciones avanzadas (docente)",
+    en: "Advanced options (teacher)",
+  },
+  advancedHint: {
+    ca: "No cal tocar res d'aquí: l'assistent ja ho deixa preparat.",
+    es: "No hace falta tocar nada de aquí: el asistente ya lo deja preparado.",
+    en: "You don't need to change anything here: the wizard sets it up for you.",
+  },
   micChoose: {
     ca: "— Tria un micro —",
     es: "— Elige un micro —",

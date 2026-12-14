@@ -68,6 +68,8 @@ export interface StudioAudio {
   toggleTest: () => Promise<void>;
   /** Torna a llegir els dispositius; retorna els micros reals que hi ha. */
   refreshDevices: (askPermission?: boolean) => Promise<MediaDeviceInfo[]>;
+  /** Nivell de veu d'un micro obert (0..1), per al vúmetre de cada casc. */
+  micLevel: (id: string) => number;
   /** Assigna d'una vegada un dispositiu a cada micro (assistent dels cascos). */
   setMicDevices: (list: { deviceId: string; label: string }[]) => void;
   addMic: () => void;
@@ -495,9 +497,39 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
         const prev = cur.mics[i] ?? newMic(i);
         return { ...prev, deviceId: d.deviceId, label: d.label };
       });
-      const next = { ...cur, mics };
+      // Auriculars: els de cada casc (mateix groupId que el seu micro), perquè
+      // cadascú senti pel seu casc sense haver de marcar res.
+      const all = allDevicesRef.current;
+      const outs: string[] = [];
+      const labels = { ...cur.outputLabels };
+      if (support.mode !== "default") {
+        mics.forEach((mic) => {
+          const g = all.find(
+            (d) => d.kind === "audioinput" && d.deviceId === mic.deviceId,
+          )?.groupId;
+          if (!g) return;
+          const o = all.find(
+            (d) =>
+              d.kind === "audiooutput" &&
+              d.groupId === g &&
+              d.deviceId !== "default" &&
+              d.deviceId !== "communications",
+          );
+          if (o && !outs.includes(o.deviceId)) {
+            outs.push(o.deviceId);
+            if (o.label) labels[o.deviceId] = o.label;
+          }
+        });
+      }
+      const pairs = { ...cur.pairs };
+      outs.forEach((id) => delete pairs[id]);
+      const next =
+        outs.length > 0
+          ? { ...cur, mics, outputs: outs, outputLabels: labels, pairs }
+          : { ...cur, mics };
       settingsRef.current = next;
       setSettings(next);
+      if (outs.length > 0) void applyOutputs(next);
       // Si els micros eren oberts, es tornen a obrir amb els cascos nous.
       const eng = engineRef.current;
       if (eng?.hasMics()) {
@@ -506,7 +538,12 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
         void openMics().catch(() => setError("micsFailed"));
       }
     },
-    [openMics],
+    [applyOutputs, openMics, support.mode],
+  );
+
+  const micLevel = useCallback(
+    (id: string) => engineRef.current?.micLevel(id) ?? 0,
+    [],
   );
 
   const removeMic = useCallback(
@@ -633,6 +670,7 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
     toggleTest,
     refreshDevices,
     setMicDevices,
+    micLevel,
     addMic,
     removeMic,
     updateMic,
@@ -718,6 +756,33 @@ function numberedLabels(
   return out;
 }
 
+/** Barra que es mou quan la persona d'aquest casc parla (només amb la prova oberta). */
+function MicMeter({ audio, micId }: { audio: StudioAudio; micId: string }) {
+  const bar = useRef<HTMLSpanElement>(null);
+  const { testing, micLevel } = audio;
+  useEffect(() => {
+    if (!testing) return;
+    let raf = 0;
+    let shown = 0;
+    const loop = () => {
+      const v = micLevel(micId);
+      shown = v > shown ? v : shown * 0.85 + v * 0.15;
+      if (bar.current) bar.current.style.width = `${Math.round(shown * 100)}%`;
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [testing, micLevel, micId]);
+  return (
+    <span className="block h-2.5 overflow-hidden rounded-full bg-secondary">
+      <span
+        ref={bar}
+        className="block h-full w-0 rounded-full bg-emerald-500"
+      />
+    </span>
+  );
+}
+
 const selectClass =
   "mt-1 w-full rounded-lg border border-border bg-card px-2 py-1.5 text-sm text-foreground";
 
@@ -788,69 +853,29 @@ export function StudioMixer({
               audio.inputs.length > 0 &&
               !!mic.deviceId &&
               !audio.inputs.some((d) => d.deviceId === mic.deviceId);
+            const off = missing || (!!status && !status.connected);
             return (
               <div
                 key={mic.id}
-                className="space-y-2 rounded-xl border border-border bg-secondary/30 p-3"
+                className="space-y-1.5 rounded-xl border border-border bg-secondary/30 p-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold">
-                    {t("micN", { n: i + 1 })}
-                    {(missing || (status && !status.connected)) && (
-                      <span className="ml-2 rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-destructive-foreground">
-                        {t("disconnected")}
-                      </span>
-                    )}
-                    {status?.mono && (
-                      <span className="ml-2 text-[10px] uppercase text-muted-foreground">
-                        {t("monoSource")}
-                      </span>
-                    )}
+                  <span className="text-sm font-bold">
+                    {t("headsetN", { n: i + 1 })}
                   </span>
-                  {mics.length > 1 && (
-                    <button
-                      onClick={() => audio.removeMic(mic.id)}
-                      title={t("removeMic")}
-                      aria-label={t("removeMic")}
-                      className="rounded-full p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  )}
+                  {off ? (
+                    <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-destructive-foreground">
+                      {t("disconnected")}
+                    </span>
+                  ) : mic.deviceId ? (
+                    <span className="truncate text-[11px] text-muted-foreground">
+                      {inputNames.get(mic.deviceId) || mic.label}
+                    </span>
+                  ) : null}
                 </div>
-                <select
-                  value={mic.deviceId}
-                  onChange={(e) => {
-                    const d = audio.inputs.find(
-                      (x) => x.deviceId === e.target.value,
-                    );
-                    audio.updateMic(mic.id, {
-                      deviceId: e.target.value,
-                      label: d?.label ?? "",
-                    });
-                  }}
-                  className={selectClass}
-                  aria-label={t("micN", { n: i + 1 })}
-                >
-                  <option value="" disabled>
-                    {t("micChoose")}
-                  </option>
-                  {missing && (
-                    <option value={mic.deviceId} disabled>
-                      {mic.label || t("micN", { n: i + 1 })}
-                    </option>
-                  )}
-                  {audio.inputs.map((d, j) => (
-                    <option key={d.deviceId} value={d.deviceId}>
-                      {inputNames.get(d.deviceId) ?? t("deviceN", { n: j + 1 })}
-                      {mics.some(
-                        (x) => x.id !== mic.id && x.deviceId === d.deviceId,
-                      )
-                        ? ` — ${t("micInUse")}`
-                        : ""}
-                    </option>
-                  ))}
-                </select>
+                {!off && mic.deviceId && (
+                  <MicMeter audio={audio} micId={mic.id} />
+                )}
                 {missing && (
                   <p className="text-[11px] text-destructive-foreground">
                     {t("micMissingHint")}
@@ -861,281 +886,380 @@ export function StudioMixer({
                     {t("micNoneFree")}
                   </p>
                 )}
-                <label
-                  className="block text-xs text-muted-foreground"
-                  title={t("inputHint")}
-                >
-                  {t("inputChannel")}
-                  <select
-                    value={mic.inputChannel}
-                    onChange={(e) =>
-                      audio.updateMic(mic.id, {
-                        inputChannel: e.target.value as InputChannel,
-                      })
-                    }
-                    className={selectClass}
-                  >
-                    <option value="mix">{t("inputMix")}</option>
-                    <option value="left">{t("inputLeft")}</option>
-                    <option value="right">{t("inputRight")}</option>
-                  </select>
-                </label>
-                <div className="grid gap-2">
-                  <Slider
-                    label={t("volume")}
-                    value={mic.volume}
-                    min={0}
-                    max={2}
-                    step={0.05}
-                    onChange={(v) => audio.updateMic(mic.id, { volume: v })}
-                    display={`${Math.round(mic.volume * 100)}%`}
-                  />
-                  <div>
-                    <Slider
-                      label={t("pan")}
-                      value={mic.pan}
-                      min={-1}
-                      max={1}
-                      step={0.05}
-                      onChange={(v) =>
-                        audio.updateMic(mic.id, {
-                          pan: Math.abs(v) < 0.05 ? 0 : v,
-                        })
-                      }
-                      display={panLabel(t, mic.pan)}
-                    />
-                    {mic.pan !== 0 && (
-                      <button
-                        onClick={() => audio.updateMic(mic.id, { pan: 0 })}
-                        className="text-[11px] font-semibold text-accent hover:underline"
-                      >
-                        {t("panCenter")}
-                      </button>
-                    )}
-                  </div>
-                </div>
               </div>
             );
           })}
-          {mics.length < MAX_MICS && (
-            <Button size="sm" variant="secondary" onClick={audio.addMic}>
-              <Plus className="size-4" /> {t("addMic")}
-            </Button>
+          {mics.length > 0 && !audio.testing && (
+            <p className="text-[11px] text-muted-foreground">
+              {t("meterHint")}
+            </p>
           )}
         </div>
       )}
 
-      <label
-        className="flex items-start gap-2 text-xs text-muted-foreground"
-        title={t("processingHint")}
-      >
-        <input
-          type="checkbox"
-          checked={settings.processing}
-          onChange={(e) => audio.setProcessing(e.target.checked)}
-          className="mt-0.5 size-4"
-        />
-        <span>
-          {t("processing")}
-          <span className="block text-[11px]">{t("processingHint")}</span>
-        </span>
-      </label>
-
-      <div className="space-y-2">
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          <Headphones className="size-3.5" /> {t("outputsTitle")}
+      <details className="rounded-xl border border-border p-3">
+        <summary className="cursor-pointer text-sm font-semibold">
+          {t("advanced")}
+        </summary>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          {t("advancedHint")}
         </p>
-        {audio.support.mode === "default" ? (
-          <p className="text-xs text-muted-foreground">
-            {t("outputUnsupported")}
-          </p>
-        ) : (
-          <>
-            {audio.support.mode === "element" && (
-              <p className="text-xs text-muted-foreground">
-                {t("outputElementOnly")}
-              </p>
-            )}
-            <p className="text-xs text-muted-foreground">{t("outputsHint")}</p>
-            {audio.outputs.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                {t("noOutputsListed")}
-              </p>
-            ) : (
-              <div className="space-y-1">
-                {audio.outputs.map((d, i) => {
-                  const checked = settings.outputs.includes(d.deviceId);
-                  return (
-                    <label
-                      key={d.deviceId}
-                      className="flex items-center gap-2 text-sm"
+        <div className="space-y-4 pt-3">
+          {multi && (
+            <div className="space-y-3">
+              {mics.map((mic, i) => {
+                const status = audio.micStatus[mic.id];
+                const missing =
+                  audio.inputs.length > 0 &&
+                  !!mic.deviceId &&
+                  !audio.inputs.some((d) => d.deviceId === mic.deviceId);
+                return (
+                  <div
+                    key={mic.id}
+                    className="space-y-2 rounded-xl border border-border bg-secondary/30 p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold">
+                        {t("micN", { n: i + 1 })}
+                        {(missing || (status && !status.connected)) && (
+                          <span className="ml-2 rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-destructive-foreground">
+                            {t("disconnected")}
+                          </span>
+                        )}
+                        {status?.mono && (
+                          <span className="ml-2 text-[10px] uppercase text-muted-foreground">
+                            {t("monoSource")}
+                          </span>
+                        )}
+                      </span>
+                      {mics.length > 1 && (
+                        <button
+                          onClick={() => audio.removeMic(mic.id)}
+                          title={t("removeMic")}
+                          aria-label={t("removeMic")}
+                          className="rounded-full p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <select
+                      value={mic.deviceId}
+                      onChange={(e) => {
+                        const d = audio.inputs.find(
+                          (x) => x.deviceId === e.target.value,
+                        );
+                        audio.updateMic(mic.id, {
+                          deviceId: e.target.value,
+                          label: d?.label ?? "",
+                        });
+                      }}
+                      className={selectClass}
+                      aria-label={t("micN", { n: i + 1 })}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) =>
-                          audio.setOutputs(
-                            e.target.checked
-                              ? [...settings.outputs, d.deviceId]
-                              : settings.outputs.filter(
-                                  (x) => x !== d.deviceId,
-                                ),
+                      <option value="" disabled>
+                        {t("micChoose")}
+                      </option>
+                      {missing && (
+                        <option value={mic.deviceId} disabled>
+                          {mic.label || t("micN", { n: i + 1 })}
+                        </option>
+                      )}
+                      {audio.inputs.map((d, j) => (
+                        <option key={d.deviceId} value={d.deviceId}>
+                          {inputNames.get(d.deviceId) ??
+                            t("deviceN", { n: j + 1 })}
+                          {mics.some(
+                            (x) => x.id !== mic.id && x.deviceId === d.deviceId,
                           )
-                        }
-                        className="size-4"
-                      />
-                      {outputName(d.deviceId, i)}
-                    </label>
-                  );
-                })}
-                {settings.outputs.length === 0 && (
-                  <p className="text-[11px] text-muted-foreground">
-                    {t("outputDefault")}
-                  </p>
-                )}
-              </div>
-            )}
-            {multi && (
-              <div className="space-y-1.5 rounded-xl border border-border bg-secondary/30 p-2.5">
-                <p className="text-[11px] text-muted-foreground">
-                  {t("pairIntro")}
-                </p>
-                {audio.outputKeys.map((key, i) => {
-                  const manual = settings.pairs[key];
-                  const autoId = audio.autoPairing[key] ?? null;
-                  const autoIdx = mics.findIndex((x) => x.id === autoId);
-                  return (
+                            ? ` — ${t("micInUse")}`
+                            : ""}
+                        </option>
+                      ))}
+                    </select>
                     <label
-                      key={key || "default"}
                       className="block text-xs text-muted-foreground"
+                      title={t("inputHint")}
                     >
-                      {key === DEFAULT_OUTPUT_KEY
-                        ? t("outputDefault")
-                        : outputName(key, i)}
+                      {t("inputChannel")}
                       <select
-                        value={manual ?? "auto"}
-                        onChange={(e) => audio.setPair(key, e.target.value)}
+                        value={mic.inputChannel}
+                        onChange={(e) =>
+                          audio.updateMic(mic.id, {
+                            inputChannel: e.target.value as InputChannel,
+                          })
+                        }
                         className={selectClass}
                       >
-                        <option value="auto">
-                          {autoIdx >= 0
-                            ? t("pairAutoMic", { n: autoIdx + 1 })
-                            : t("pairAutoNone")}
-                        </option>
-                        {mics.map((x, j) => (
-                          <option key={x.id} value={x.id}>
-                            {t("pairMic", { n: j + 1 })}
-                          </option>
-                        ))}
-                        <option value="none">{t("pairNone")}</option>
+                        <option value="mix">{t("inputMix")}</option>
+                        <option value="left">{t("inputLeft")}</option>
+                        <option value="right">{t("inputRight")}</option>
                       </select>
                     </label>
-                  );
-                })}
-              </div>
-            )}
-            {audio.outputErrors.length > 0 && (
-              <p className="text-xs text-destructive-foreground">
-                {t("outputFailed", {
-                  list: audio.outputErrors
-                    .map((id, i) => outputName(id, i))
-                    .join(", "),
-                })}
-              </p>
-            )}
-            {audio.support.mode === "context" && pairs > 1 && (
-              <label className="block text-xs text-muted-foreground">
-                {t("pairLabel")}
-                <select
-                  value={Math.min(settings.pair, pairs - 1)}
-                  onChange={(e) => audio.setChannelPair(Number(e.target.value))}
-                  className={selectClass}
-                >
-                  {Array.from({ length: pairs }, (_, p) => (
-                    <option key={p} value={p}>
-                      {t("pairOption", { a: p * 2 + 1, b: p * 2 + 2 })}
-                    </option>
-                  ))}
-                </select>
-                <span className="mt-1 block text-[11px]">
-                  {t("pairHint", { n: audio.maxOutputChannels })}
-                </span>
-              </label>
-            )}
-          </>
-        )}
-      </div>
+                    <div className="grid gap-2">
+                      <Slider
+                        label={t("volume")}
+                        value={mic.volume}
+                        min={0}
+                        max={2}
+                        step={0.05}
+                        onChange={(v) => audio.updateMic(mic.id, { volume: v })}
+                        display={`${Math.round(mic.volume * 100)}%`}
+                      />
+                      <div>
+                        <Slider
+                          label={t("pan")}
+                          value={mic.pan}
+                          min={-1}
+                          max={1}
+                          step={0.05}
+                          onChange={(v) =>
+                            audio.updateMic(mic.id, {
+                              pan: Math.abs(v) < 0.05 ? 0 : v,
+                            })
+                          }
+                          display={panLabel(t, mic.pan)}
+                        />
+                        {mic.pan !== 0 && (
+                          <button
+                            onClick={() => audio.updateMic(mic.id, { pan: 0 })}
+                            className="text-[11px] font-semibold text-accent hover:underline"
+                          >
+                            {t("panCenter")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              {mics.length < MAX_MICS && (
+                <Button size="sm" variant="secondary" onClick={audio.addMic}>
+                  <Plus className="size-4" /> {t("addMic")}
+                </Button>
+              )}
+            </div>
+          )}
 
-      <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t("monitorTitle")}
-        </p>
-        <p className="text-[11px] text-muted-foreground">{t("monitorHint")}</p>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={monitorOn}
-            onChange={(e) =>
-              multi
-                ? audio.setMonitor({ micsEnabled: e.target.checked })
-                : audio.setSingleMonitor(e.target.checked)
-            }
-            className="size-4"
-          />
-          {t("monitorMicsOn")}
-        </label>
-        {multi && (
           <label
-            className="flex items-start gap-2 text-sm"
-            title={t("selfMonitorHint")}
+            className="flex items-start gap-2 text-xs text-muted-foreground"
+            title={t("processingHint")}
           >
             <input
               type="checkbox"
-              checked={settings.selfMonitor}
-              onChange={(e) => audio.setSelfMonitor(e.target.checked)}
+              checked={settings.processing}
+              onChange={(e) => audio.setProcessing(e.target.checked)}
               className="mt-0.5 size-4"
             />
             <span>
-              {t("selfMonitor")}
-              <span className="block text-[11px] text-muted-foreground">
-                {t("selfMonitorHint")}
-              </span>
+              {t("processing")}
+              <span className="block text-[11px]">{t("processingHint")}</span>
             </span>
           </label>
-        )}
-        {audio.latencyMs !== null && audio.latencyMs > 0 && (
-          <p className="text-[11px] text-muted-foreground">
-            {t("latency", { ms: audio.latencyMs })}
-          </p>
-        )}
-        <Slider
-          label={t("monitorMaster")}
-          value={settings.monitor.master}
-          min={0}
-          max={1.5}
-          step={0.05}
-          onChange={(v) => audio.setMonitor({ master: v })}
-          display={`${Math.round(settings.monitor.master * 100)}%`}
-        />
-        <Slider
-          label={t("monitorMics")}
-          value={settings.monitor.mics}
-          min={0}
-          max={1.5}
-          step={0.05}
-          onChange={(v) => audio.setMonitor({ mics: v })}
-          display={`${Math.round(settings.monitor.mics * 100)}%`}
-        />
-        <Slider
-          label={t("monitorFx")}
-          value={settings.monitor.fx}
-          min={0}
-          max={1.5}
-          step={0.05}
-          onChange={(v) => audio.setMonitor({ fx: v })}
-          display={`${Math.round(settings.monitor.fx * 100)}%`}
-        />
-      </div>
+
+          <div className="space-y-2">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Headphones className="size-3.5" /> {t("outputsTitle")}
+            </p>
+            {audio.support.mode === "default" ? (
+              <p className="text-xs text-muted-foreground">
+                {t("outputUnsupported")}
+              </p>
+            ) : (
+              <>
+                {audio.support.mode === "element" && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("outputElementOnly")}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {t("outputsHint")}
+                </p>
+                {audio.outputs.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("noOutputsListed")}
+                  </p>
+                ) : (
+                  <div className="space-y-1">
+                    {audio.outputs.map((d, i) => {
+                      const checked = settings.outputs.includes(d.deviceId);
+                      return (
+                        <label
+                          key={d.deviceId}
+                          className="flex items-center gap-2 text-sm"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) =>
+                              audio.setOutputs(
+                                e.target.checked
+                                  ? [...settings.outputs, d.deviceId]
+                                  : settings.outputs.filter(
+                                      (x) => x !== d.deviceId,
+                                    ),
+                              )
+                            }
+                            className="size-4"
+                          />
+                          {outputName(d.deviceId, i)}
+                        </label>
+                      );
+                    })}
+                    {settings.outputs.length === 0 && (
+                      <p className="text-[11px] text-muted-foreground">
+                        {t("outputDefault")}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {multi && (
+                  <div className="space-y-1.5 rounded-xl border border-border bg-secondary/30 p-2.5">
+                    <p className="text-[11px] text-muted-foreground">
+                      {t("pairIntro")}
+                    </p>
+                    {audio.outputKeys.map((key, i) => {
+                      const manual = settings.pairs[key];
+                      const autoId = audio.autoPairing[key] ?? null;
+                      const autoIdx = mics.findIndex((x) => x.id === autoId);
+                      return (
+                        <label
+                          key={key || "default"}
+                          className="block text-xs text-muted-foreground"
+                        >
+                          {key === DEFAULT_OUTPUT_KEY
+                            ? t("outputDefault")
+                            : outputName(key, i)}
+                          <select
+                            value={manual ?? "auto"}
+                            onChange={(e) => audio.setPair(key, e.target.value)}
+                            className={selectClass}
+                          >
+                            <option value="auto">
+                              {autoIdx >= 0
+                                ? t("pairAutoMic", { n: autoIdx + 1 })
+                                : t("pairAutoNone")}
+                            </option>
+                            {mics.map((x, j) => (
+                              <option key={x.id} value={x.id}>
+                                {t("pairMic", { n: j + 1 })}
+                              </option>
+                            ))}
+                            <option value="none">{t("pairNone")}</option>
+                          </select>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+                {audio.outputErrors.length > 0 && (
+                  <p className="text-xs text-destructive-foreground">
+                    {t("outputFailed", {
+                      list: audio.outputErrors
+                        .map((id, i) => outputName(id, i))
+                        .join(", "),
+                    })}
+                  </p>
+                )}
+                {audio.support.mode === "context" && pairs > 1 && (
+                  <label className="block text-xs text-muted-foreground">
+                    {t("pairLabel")}
+                    <select
+                      value={Math.min(settings.pair, pairs - 1)}
+                      onChange={(e) =>
+                        audio.setChannelPair(Number(e.target.value))
+                      }
+                      className={selectClass}
+                    >
+                      {Array.from({ length: pairs }, (_, p) => (
+                        <option key={p} value={p}>
+                          {t("pairOption", { a: p * 2 + 1, b: p * 2 + 2 })}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="mt-1 block text-[11px]">
+                      {t("pairHint", { n: audio.maxOutputChannels })}
+                    </span>
+                  </label>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {t("monitorTitle")}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {t("monitorHint")}
+            </p>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={monitorOn}
+                onChange={(e) =>
+                  multi
+                    ? audio.setMonitor({ micsEnabled: e.target.checked })
+                    : audio.setSingleMonitor(e.target.checked)
+                }
+                className="size-4"
+              />
+              {t("monitorMicsOn")}
+            </label>
+            {multi && (
+              <label
+                className="flex items-start gap-2 text-sm"
+                title={t("selfMonitorHint")}
+              >
+                <input
+                  type="checkbox"
+                  checked={settings.selfMonitor}
+                  onChange={(e) => audio.setSelfMonitor(e.target.checked)}
+                  className="mt-0.5 size-4"
+                />
+                <span>
+                  {t("selfMonitor")}
+                  <span className="block text-[11px] text-muted-foreground">
+                    {t("selfMonitorHint")}
+                  </span>
+                </span>
+              </label>
+            )}
+            {audio.latencyMs !== null && audio.latencyMs > 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                {t("latency", { ms: audio.latencyMs })}
+              </p>
+            )}
+            <Slider
+              label={t("monitorMaster")}
+              value={settings.monitor.master}
+              min={0}
+              max={1.5}
+              step={0.05}
+              onChange={(v) => audio.setMonitor({ master: v })}
+              display={`${Math.round(settings.monitor.master * 100)}%`}
+            />
+            <Slider
+              label={t("monitorMics")}
+              value={settings.monitor.mics}
+              min={0}
+              max={1.5}
+              step={0.05}
+              onChange={(v) => audio.setMonitor({ mics: v })}
+              display={`${Math.round(settings.monitor.mics * 100)}%`}
+            />
+            <Slider
+              label={t("monitorFx")}
+              value={settings.monitor.fx}
+              min={0}
+              max={1.5}
+              step={0.05}
+              onChange={(v) => audio.setMonitor({ fx: v })}
+              display={`${Math.round(settings.monitor.fx * 100)}%`}
+            />
+          </div>
+        </div>
+      </details>
 
       {!recording && (
         <div>

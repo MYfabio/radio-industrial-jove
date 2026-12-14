@@ -88,6 +88,9 @@ interface Strip {
   mono: GainNode;
   volume: GainNode;
   panner: StereoPannerNode;
+  /** Vúmetre de la tira (per veure que cada casc s'escolta). */
+  meter: AnalyserNode;
+  meterBuf: Float32Array<ArrayBuffer>;
   sourceChannels: number;
   connected: boolean;
 }
@@ -298,6 +301,9 @@ export class StudioEngine {
     selL.connect(mono);
     selR.connect(mono);
     mono.connect(volume).connect(panner);
+    const meter = ctx.createAnalyser();
+    meter.fftSize = 1024;
+    volume.connect(meter);
     // Una sola connexió al bus d'emissió: la veu no es duplica mai a la gravació.
     panner.connect(this.program);
 
@@ -311,6 +317,8 @@ export class StudioEngine {
       mono,
       volume,
       panner,
+      meter,
+      meterBuf: new Float32Array(meter.fftSize),
       sourceChannels,
       connected: true,
     };
@@ -364,6 +372,7 @@ export class StudioEngine {
       strip.mono,
       strip.volume,
       strip.panner,
+      strip.meter,
     ].forEach((n) => {
       try {
         n.disconnect();
@@ -409,6 +418,18 @@ export class StudioEngine {
       connected: s.connected,
       sourceChannels: s.sourceChannels,
     }));
+  }
+
+  /** Nivell actual d'un micro, de 0 (silenci) a 1 (molt fort). */
+  micLevel(id: string): number {
+    const strip = this.strips.get(id);
+    if (!strip || !strip.connected) return 0;
+    strip.meter.getFloatTimeDomainData(strip.meterBuf);
+    let sum = 0;
+    for (const v of strip.meterBuf) sum += v * v;
+    const rms = Math.sqrt(sum / strip.meterBuf.length);
+    const db = rms > 0 ? 20 * Math.log10(rms) : -100;
+    return Math.max(0, Math.min(1, (db + 60) / 60));
   }
 
   hasMics(): boolean {
