@@ -20,10 +20,25 @@ export const mixerMessages = defineMessages({
 
   micsTitle: { ca: "Micròfons", es: "Micrófonos", en: "Microphones" },
   micN: { ca: "Micro {n}", es: "Micro {n}", en: "Mic {n}" },
-  micDefault: {
-    ca: "Per defecte del sistema",
-    es: "Predeterminado del sistema",
-    en: "System default",
+  micChoose: {
+    ca: "— Tria un micro —",
+    es: "— Elige un micro —",
+    en: "— Choose a mic —",
+  },
+  micInUse: {
+    ca: "ja és d'un altre micro",
+    es: "ya es de otro micro",
+    en: "already used by another mic",
+  },
+  micMissingHint: {
+    ca: "Aquest casc no està connectat. Desendolla'l, espera 3 segons i torna'l a endollar directament a l'ordinador.",
+    es: "Este casco no está conectado. Desenchúfalo, espera 3 segundos y vuelve a enchufarlo directamente al ordenador.",
+    en: "This headset is not connected. Unplug it, wait 3 seconds and plug it straight back into the computer.",
+  },
+  micNoneFree: {
+    ca: "No hi ha cap altre micro lliure. Connecta un altre casc o treu aquest micro.",
+    es: "No hay ningún otro micro libre. Conecta otro casco o quita este micro.",
+    en: "There is no other free mic. Plug in another headset or remove this mic.",
   },
   deviceN: { ca: "Dispositiu {n}", es: "Dispositivo {n}", en: "Device {n}" },
   inputChannel: { ca: "Entrada", es: "Entrada", en: "Input" },

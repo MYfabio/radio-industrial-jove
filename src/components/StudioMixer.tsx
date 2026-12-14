@@ -26,12 +26,16 @@ import {
 } from "@/lib/studioAudio";
 import {
   DEFAULT_SETTINGS,
+  assignMicDevices,
   loadSettings,
   matchDevice,
   newMic,
+  realInputs,
+  sameDevices,
   saveSettings,
   type StudioAudioSettings,
 } from "@/lib/studioAudioSettings";
+import { HeadsetWizard } from "@/components/HeadsetWizard";
 import { useT, type Translate } from "@/lib/i18n";
 import { mixerMessages as m } from "@/lib/i18n/messages/mixer";
 
@@ -62,7 +66,10 @@ export interface StudioAudio {
   /** Tanca els micros i el motor (en acabar de gravar). */
   dispose: () => void;
   toggleTest: () => Promise<void>;
-  refreshDevices: (askPermission?: boolean) => Promise<void>;
+  /** Torna a llegir els dispositius; retorna els micros reals que hi ha. */
+  refreshDevices: (askPermission?: boolean) => Promise<MediaDeviceInfo[]>;
+  /** Assigna d'una vegada un dispositiu a cada micro (assistent dels cascos). */
+  setMicDevices: (list: { deviceId: string; label: string }[]) => void;
   addMic: () => void;
   removeMic: (id: string) => void;
   updateMic: (id: string, patch: Partial<Omit<MicConfig, "id">>) => void;
@@ -107,6 +114,8 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
   multiRef.current = multi;
   const outputsRef = useRef<MediaDeviceInfo[]>([]);
   outputsRef.current = outputs;
+  const inputsRef = useRef<MediaDeviceInfo[]>([]);
+  inputsRef.current = inputs;
 
   // Carrega la configuració desada (després d'hidratar).
   useEffect(() => {
@@ -243,7 +252,7 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
   }, [applyOutputs, levelsFor, refreshStatus]);
 
   const refreshDevices = useCallback(async (askPermission = false) => {
-    if (typeof navigator === "undefined" || !navigator.mediaDevices) return;
+    if (typeof navigator === "undefined" || !navigator.mediaDevices) return [];
     try {
       if (askPermission) {
         const probe = await navigator.mediaDevices.getUserMedia({
@@ -251,48 +260,100 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
         });
         probe.getTracks().forEach((t) => t.stop());
       }
-      const all = await navigator.mediaDevices.enumerateDevices();
+      let all = await navigator.mediaDevices.enumerateDevices();
+      // Sense permís, el navegador no dona ni els noms ni els identificadors:
+      // si cal, el demanem ara (abans s'assignaven els micros a cegues).
+      if (!askPermission && realInputs(all).length === 0 && multiRef.current) {
+        const label = all.some((d) => d.kind === "audioinput" && d.label);
+        if (!label) {
+          try {
+            const probe = await navigator.mediaDevices.getUserMedia({
+              audio: true,
+            });
+            probe.getTracks().forEach((t) => t.stop());
+            all = await navigator.mediaDevices.enumerateDevices();
+          } catch {
+            // Permís denegat: es mostrarà l'error en obrir els micros.
+          }
+        }
+      }
+      const mics = realInputs(all);
+      inputsRef.current = mics;
       setAllDevices(all);
-      setInputs(
-        all.filter(
-          (d) =>
-            d.kind === "audioinput" && !!d.deviceId && d.deviceId !== "default",
-        ),
-      );
+      setInputs(mics);
       setOutputsList(
         all.filter(
           (d) =>
             d.kind === "audiooutput" &&
             !!d.deviceId &&
-            d.deviceId !== "default",
+            d.deviceId !== "default" &&
+            d.deviceId !== "communications",
         ),
       );
+      return mics;
     } catch {
       setError("micsFailed");
+      return [];
     }
   }, []);
 
+  /**
+   * Mode de diversos micros: es garanteix que cada micro tingui un dispositiu
+   * propi abans d'obrir res (i es desa). Retorna la llista actualitzada.
+   */
+  const fixMicDevices = useCallback((devs: MediaDeviceInfo[]) => {
+    const cur = settingsRef.current;
+    const base = cur.mics.length > 0 ? cur.mics : [newMic(0), newMic(1)];
+    const fixed = assignMicDevices(base, devs);
+    if (cur.mics.length === 0 || !sameDevices(fixed, cur.mics)) {
+      const next = { ...cur, mics: fixed };
+      settingsRef.current = next;
+      setSettings(next);
+    }
+    return fixed;
+  }, []);
+
   const openMics = useCallback(async () => {
+    let devs = inputsRef.current;
+    // Primer el permís i la llista: sense això tots els micros serien el per defecte.
+    if (devs.length === 0) devs = await refreshDevices(true);
     const eng = ensureEngine();
     if (eng.hasMics()) return;
     const s = settingsRef.current;
-    const list = activeMics().map((mic) => ({
-      ...mic,
-      deviceId: matchDevice(mic.deviceId, mic.label, inputs),
-    }));
+    let list: MicConfig[];
+    if (multiRef.current) {
+      // Només els micros amb un dispositiu propi i connectat: mai el per defecte d'amagat.
+      list = fixMicDevices(devs).filter(
+        (mic) =>
+          !!mic.deviceId && devs.some((d) => d.deviceId === mic.deviceId),
+      );
+    } else {
+      list = activeMics().map((mic) => ({
+        ...mic,
+        deviceId: matchDevice(mic.deviceId, mic.label, devs),
+      }));
+    }
+    let opened = 0;
     for (const mic of list) {
-      await eng.addMic(mic, { processing: s.processing });
+      try {
+        await eng.addMic(mic, { processing: s.processing });
+        opened++;
+      } catch {
+        // Un micro que falla no fa caure els altres.
+        setError("micsFailed");
+      }
     }
     refreshStatus();
     applyPairing(settingsRef.current);
     setLatencyMs(eng.latencyMs());
     // Amb el permís concedit, els noms dels dispositius ja es poden llegir.
     void refreshDevices(false);
+    if (opened === 0) throw new Error("no-mics");
   }, [
     activeMics,
     applyPairing,
     ensureEngine,
-    inputs,
+    fixMicDevices,
     refreshDevices,
     refreshStatus,
   ]);
@@ -358,6 +419,17 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
       const all = await navigator.mediaDevices
         .enumerateDevices()
         .catch(() => [] as MediaDeviceInfo[]);
+      const open = new Set(eng.micStatus().map((st) => st.id));
+      if (open.size > 0 && multiRef.current) {
+        // Micros que no s'havien pogut obrir perquè el seu casc no hi era.
+        for (const mic of settingsRef.current.mics) {
+          if (open.has(mic.id) || !mic.deviceId) continue;
+          if (!all.some((d) => d.deviceId === mic.deviceId)) continue;
+          await eng
+            .addMic(mic, { processing: settingsRef.current.processing })
+            .catch(() => undefined);
+        }
+      }
       for (const st of eng.micStatus()) {
         if (st.connected) continue;
         const cfg = settingsRef.current.mics.find((x) => x.id === st.id);
@@ -378,22 +450,13 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
       navigator.mediaDevices.removeEventListener("devicechange", handler);
   }, [applyOutputs, refreshDevices, refreshStatus]);
 
-  // En activar el mode múltiple sense micros desats, en preparem dos (com l'antic mode a dos).
+  // Mode múltiple: quan ja sabem quins micros hi ha, cada micro en rep un de
+  // propi (dos d'entrada). També repara configuracions desades amb dos micros
+  // iguals o «per defecte», que feien que un casc no s'escoltés.
   useEffect(() => {
-    if (!loaded || !multi) return;
-    setSettings((cur) => {
-      if (cur.mics.length > 0) return cur;
-      const a = inputs[0];
-      const b = inputs[1];
-      return {
-        ...cur,
-        mics: [
-          newMic(0, a?.deviceId ?? "", a?.label ?? ""),
-          newMic(1, b?.deviceId ?? "", b?.label ?? ""),
-        ],
-      };
-    });
-  }, [loaded, multi, inputs]);
+    if (!loaded || !multi || inputs.length === 0) return;
+    fixMicDevices(inputs);
+  }, [loaded, multi, inputs, fixMicDevices]);
 
   // Llista inicial (sense demanar permís: si ja el tenia, surten els noms).
   useEffect(() => {
@@ -424,6 +487,27 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
       return { ...cur, mics: [...cur.mics, mic] };
     });
   }, [inputs, refreshStatus]);
+
+  const setMicDevices = useCallback(
+    (list: { deviceId: string; label: string }[]) => {
+      const cur = settingsRef.current;
+      const mics = list.slice(0, MAX_MICS).map((d, i) => {
+        const prev = cur.mics[i] ?? newMic(i);
+        return { ...prev, deviceId: d.deviceId, label: d.label };
+      });
+      const next = { ...cur, mics };
+      settingsRef.current = next;
+      setSettings(next);
+      // Si els micros eren oberts, es tornen a obrir amb els cascos nous.
+      const eng = engineRef.current;
+      if (eng?.hasMics()) {
+        eng.micStatus().forEach((st) => eng.removeMic(st.id));
+        setError(null);
+        void openMics().catch(() => setError("micsFailed"));
+      }
+    },
+    [openMics],
+  );
 
   const removeMic = useCallback(
     (id: string) => {
@@ -548,6 +632,7 @@ export function useStudioAudio({ multi }: { multi: boolean }): StudioAudio {
     dispose,
     toggleTest,
     refreshDevices,
+    setMicDevices,
     addMic,
     removeMic,
     updateMic,
@@ -696,8 +781,13 @@ export function StudioMixer({
           <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             <Mic className="size-3.5" /> {t("micsTitle")}
           </p>
+          <HeadsetWizard audio={audio} disabled={recording && !audio.testing} />
           {mics.map((mic, i) => {
             const status = audio.micStatus[mic.id];
+            const missing =
+              audio.inputs.length > 0 &&
+              !!mic.deviceId &&
+              !audio.inputs.some((d) => d.deviceId === mic.deviceId);
             return (
               <div
                 key={mic.id}
@@ -706,7 +796,7 @@ export function StudioMixer({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold">
                     {t("micN", { n: i + 1 })}
-                    {status && !status.connected && (
+                    {(missing || (status && !status.connected)) && (
                       <span className="ml-2 rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-destructive-foreground">
                         {t("disconnected")}
                       </span>
@@ -742,13 +832,35 @@ export function StudioMixer({
                   className={selectClass}
                   aria-label={t("micN", { n: i + 1 })}
                 >
-                  <option value="">{t("micDefault")}</option>
+                  <option value="" disabled>
+                    {t("micChoose")}
+                  </option>
+                  {missing && (
+                    <option value={mic.deviceId} disabled>
+                      {mic.label || t("micN", { n: i + 1 })}
+                    </option>
+                  )}
                   {audio.inputs.map((d, j) => (
                     <option key={d.deviceId} value={d.deviceId}>
                       {inputNames.get(d.deviceId) ?? t("deviceN", { n: j + 1 })}
+                      {mics.some(
+                        (x) => x.id !== mic.id && x.deviceId === d.deviceId,
+                      )
+                        ? ` — ${t("micInUse")}`
+                        : ""}
                     </option>
                   ))}
                 </select>
+                {missing && (
+                  <p className="text-[11px] text-destructive-foreground">
+                    {t("micMissingHint")}
+                  </p>
+                )}
+                {!mic.deviceId && audio.inputs.length > 0 && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-300">
+                    {t("micNoneFree")}
+                  </p>
+                )}
                 <label
                   className="block text-xs text-muted-foreground"
                   title={t("inputHint")}

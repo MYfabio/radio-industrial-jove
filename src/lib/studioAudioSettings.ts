@@ -148,3 +148,93 @@ export function matchDevice(
     : undefined;
   return byLabel?.deviceId ?? "";
 }
+
+/**
+ * Micros reals de la llista del navegador. Es treuen les entrades
+ * "default" i "communications" (Chrome a Windows): són còpies d'un altre
+ * micro i, si es trien, dos cascos acaben fent servir el mateix.
+ */
+export function realInputs(all: MediaDeviceInfo[]): MediaDeviceInfo[] {
+  return all.filter(
+    (d) =>
+      d.kind === "audioinput" &&
+      !!d.deviceId &&
+      d.deviceId !== "default" &&
+      d.deviceId !== "communications",
+  );
+}
+
+type DeviceRef = Pick<MediaDeviceInfo, "deviceId" | "label">;
+
+/**
+ * Micros de l'ordinador (no d'un casc): en assignar-ne un de lliure, primer
+ * es proven els altres perquè un casc no acabi fent servir el del portàtil.
+ */
+export function looksBuiltIn(label: string): boolean {
+  return /intern|integrad|built-?in|array|webcam|camera|càmera|cámara|realtek|conexant|intel.*smart sound/i.test(
+    label,
+  );
+}
+
+/**
+ * Mode de diversos micros: cada micro ha de tenir un dispositiu propi.
+ * 1) es manté el que encara hi és (si cap altre micro ja el fa servir);
+ * 2) si l'identificador ha canviat, es busca pel nom entre els lliures;
+ * 3) els micros sense dispositiu ("") o repetits en reben un de lliure.
+ * Els que tenien un dispositiu que ara no hi és es deixen tal qual: la
+ * pantalla els marca com a «no connectat» i no s'obren (mai es canvien
+ * en silenci pel micro per defecte).
+ */
+export function assignMicDevices(
+  mics: MicConfig[],
+  inputs: DeviceRef[],
+): MicConfig[] {
+  if (inputs.length === 0) return mics;
+  const out = mics.map((m) => ({ ...m }));
+  const used = new Set<string>();
+  const done = new Set<number>();
+  const has = (id: string) => inputs.some((d) => d.deviceId === id);
+
+  out.forEach((m, i) => {
+    if (m.deviceId && has(m.deviceId) && !used.has(m.deviceId)) {
+      used.add(m.deviceId);
+      done.add(i);
+    }
+  });
+  out.forEach((m, i) => {
+    if (done.has(i) || !m.deviceId || has(m.deviceId) || !m.label) return;
+    const byLabel = inputs.find(
+      (d) => d.label === m.label && !used.has(d.deviceId),
+    );
+    if (byLabel) {
+      m.deviceId = byLabel.deviceId;
+      used.add(byLabel.deviceId);
+      done.add(i);
+    }
+  });
+  out.forEach((m, i) => {
+    if (done.has(i)) return;
+    const missing = !!m.deviceId && !has(m.deviceId);
+    if (missing) return;
+    const free =
+      inputs.find((d) => !used.has(d.deviceId) && !looksBuiltIn(d.label)) ??
+      inputs.find((d) => !used.has(d.deviceId));
+    if (free) {
+      m.deviceId = free.deviceId;
+      m.label = free.label;
+      used.add(free.deviceId);
+    } else {
+      m.deviceId = "";
+      m.label = "";
+    }
+  });
+  return out;
+}
+
+/** Si dues llistes de micros fan servir els mateixos dispositius. */
+export function sameDevices(a: MicConfig[], b: MicConfig[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((m, i) => m.deviceId === b[i]!.deviceId && m.label === b[i]!.label)
+  );
+}
