@@ -35,4 +35,4 @@ export const SUPPORT_EMAIL = "info@radioescolar.cat";
 export const SHOWCASE_SCHOOL_SLUG = "radio-escolar";
 
 /** Plantilla de Canva per fer caràtules de pòdcast (mateix disseny per a tota la classe). */
-export const CANVA_COVER_TEMPLATE_URL = "https://www.canva.com/d/XLXcBPP7gjLNKz0";
+export const CANVA_COVER_TEMPLATE_URL = "https://canva.link/g1xiiw1vr0woyvh";
