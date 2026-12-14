@@ -141,6 +141,16 @@ export const serverMessages = defineMessages({
     es: "Esta clase tiene {count} pódcast(s): no se puede eliminar. Quítalos antes desde el panel del docente.",
     en: "This class has {count} podcast(s) and cannot be deleted. Remove them first from the teacher panel.",
   },
+  classNotYoursStudents: {
+    ca: "Només qui ha creat la classe (o el coordinador del centre) pot treure'n alumnes.",
+    es: "Solo quien ha creado la clase (o la persona coordinadora del centro) puede quitar alumnos.",
+    en: "Only the class creator (or the school coordinator) can remove students.",
+  },
+  studentNotInClass: {
+    ca: "Aquest alumne ja no és a la classe.",
+    es: "Este alumno ya no está en la clase.",
+    en: "This student is no longer in the class.",
+  },
   notMemberOfClass: {
     ca: "No ets membre d'aquesta classe.",
     es: "No eres miembro de esta clase.",

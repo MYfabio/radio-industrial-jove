@@ -48,6 +48,32 @@ export const dashboardMessages = defineMessages({
   colApproved: { ca: "Al mur", es: "En el muro", en: "On the wall" },
   colPlays: { ca: "Escoltes", es: "Escuchas", en: "Plays" },
   noneYet: { ca: "cap encara", es: "ninguno aún", en: "none yet" },
+  removeStudent: {
+    ca: "Treure de la classe",
+    es: "Quitar de la clase",
+    en: "Remove from class",
+  },
+  removeConfirmTitle: {
+    ca: "Treure {name} de la classe?",
+    es: "¿Quitar a {name} de la clase?",
+    en: "Remove {name} from the class?",
+  },
+  removeConfirmText: {
+    ca: "Deixarà de sortir en aquesta classe i se n'esborraran els resultats de qüestionari d'aquesta classe. El seu compte i els seus pòdcasts no s'esborren. Si té el codi de la classe, hi podria tornar a entrar.",
+    es: "Dejará de aparecer en esta clase y se borrarán sus resultados de cuestionario de esta clase. Su cuenta y sus pódcasts no se borran. Si tiene el código de la clase, podría volver a entrar.",
+    en: "They will no longer appear in this class and their quiz results for this class will be deleted. Their account and podcasts are not deleted. If they have the class code, they could join again.",
+  },
+  cancel: { ca: "Cancel·lar", es: "Cancelar", en: "Cancel" },
+  removed: {
+    ca: "{name} ja no és a la classe.",
+    es: "{name} ya no está en la clase.",
+    en: "{name} is no longer in the class.",
+  },
+  removeError: {
+    ca: "No s'ha pogut treure:",
+    es: "No se ha podido quitar:",
+    en: "Could not remove:",
+  },
 
   podcastsTitle: {
     ca: "Pòdcasts de la classe",

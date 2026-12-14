@@ -189,6 +189,54 @@ export const deleteClassFn = createServerFn({ method: "POST" })
     }
   });
 
+export interface RemoveStudentInput {
+  classId: number;
+  studentId: string;
+}
+
+/** Treu un alumne de la classe: qui l'ha creada, el coordinador del centre o el super admin. */
+export const removeStudentFromClassFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: RemoveStudentInput) => {
+    if (
+      !Number.isInteger(input?.classId) ||
+      typeof input?.studentId !== "string" ||
+      !input.studentId
+    )
+      throw new Error("Bad input");
+    return { classId: input.classId, studentId: input.studentId };
+  })
+  .handler(async ({ context, data }) => {
+    const { getSql } = await import("./podcasts.server");
+    const { getOrCreateProfile, isSuperAdminEmail } =
+      await import("./settings.server");
+    const { getClassById, removeStudentFromClass } =
+      await import("./classes.server");
+    const sql = getSql();
+    try {
+      await ensureAll(sql);
+      const email = (context.claims.email as string | undefined) ?? "";
+      const profile = await getOrCreateProfile(sql, context.userId, email);
+      const cls = await getClassById(sql, data.classId);
+      if (!cls) throw new Error(await msg("classCodeUnknown"));
+      const isOwner = cls.created_by === context.userId;
+      const isSchoolCoordinador =
+        profile.role === "coordinador" &&
+        profile.school_id !== null &&
+        cls.school_id === profile.school_id;
+      if (!isOwner && !isSchoolCoordinador && !isSuperAdminEmail(email)) {
+        throw new Error(await msg("classNotYoursStudents"));
+      }
+      const ok = await removeStudentFromClass(sql, cls.id, data.studentId);
+      if (!ok) throw new Error(await msg("studentNotInClass"));
+      return { ok: true };
+    } catch (err) {
+      throw new Error(describePgError(err));
+    } finally {
+      await sql.end();
+    }
+  });
+
 export interface ClassByCodeInput {
   code: string;
 }

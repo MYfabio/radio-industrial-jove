@@ -179,7 +179,46 @@ export async function countPodcastsForClass(
   return (row?.["n"] as number) ?? 0;
 }
 
-/** Esborra una classe buida i en desvincula l'alumnat. */
+/**
+ * Treu un alumne d'una classe (per exemple, si hi ha entrat per error).
+ * No esborra el seu compte ni els seus pòdcasts: només el desvincula i
+ * esborra els seus resultats de qüestionari d'aquesta classe. Si era la seva
+ * classe activa, passa a una altra de les seves (o a cap).
+ * Retorna false si no era alumne d'aquesta classe.
+ */
+export async function removeStudentFromClass(
+  sql: Sql,
+  classId: number,
+  userId: string,
+): Promise<boolean> {
+  const [member] = await sql.unsafe(`
+    SELECT 1 FROM profiles p
+     WHERE p.auth_user_id = ${sqlText(userId)}
+       AND p.role = 'alumne'
+       AND (p.class_id = ${sqlInt(classId)}
+            OR EXISTS (SELECT 1 FROM class_members m
+                        WHERE m.class_id = ${sqlInt(classId)}
+                          AND m.auth_user_id = p.auth_user_id))
+  `);
+  if (!member) return false;
+  const { ensureQuizSchema } = await import("./quiz.server");
+  await ensureQuizSchema(sql);
+  await sql.unsafe(
+    `DELETE FROM quiz_results WHERE class_id = ${sqlInt(classId)} AND auth_user_id = ${sqlText(userId)}`,
+  );
+  await sql.unsafe(
+    `DELETE FROM class_members WHERE class_id = ${sqlInt(classId)} AND auth_user_id = ${sqlText(userId)}`,
+  );
+  await sql.unsafe(`
+    UPDATE profiles
+       SET class_id = (SELECT m.class_id FROM class_members m
+                        WHERE m.auth_user_id = ${sqlText(userId)}
+                        ORDER BY m.class_id DESC LIMIT 1)
+     WHERE auth_user_id = ${sqlText(userId)} AND class_id = ${sqlInt(classId)}
+  `);
+  return true;
+}
+
 /** Activa o desactiva que els pòdcasts aprovats d'una classe surtin al mur de l'escola. */
 export async function setClassSharing(
   sql: Sql,

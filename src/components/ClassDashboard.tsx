@@ -4,9 +4,19 @@
  * escoltes reals. El docent tria la classe entre les seves.
  */
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { LayoutDashboard, Loader2 } from "lucide-react";
+import { LayoutDashboard, Loader2, UserMinus } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -15,7 +25,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { fetchClassDashboardFn } from "@/lib/dashboard.functions";
-import type { ClassRow } from "@/lib/classes.functions";
+import {
+  removeStudentFromClassFn,
+  type ClassRow,
+} from "@/lib/classes.functions";
 import { localeOf, useLang, useT, type Translate } from "@/lib/i18n";
 import { dashboardMessages as m } from "@/lib/i18n/messages/dashboard";
 
@@ -57,6 +70,35 @@ export function ClassDashboard({ classes }: { classes: ClassRow[] }) {
   const locale = localeOf(lang);
   const fetchDashboard = useServerFn(fetchClassDashboardFn);
   const [classId, setClassId] = useState<number | null>(classes[0]?.id ?? null);
+  const qc = useQueryClient();
+  const removeStudent = useServerFn(removeStudentFromClassFn);
+  const [toRemove, setToRemove] = useState<{ id: string; name: string } | null>(
+    null,
+  );
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(
+    null,
+  );
+
+  const confirmRemove = async () => {
+    if (!toRemove || classId === null) return;
+    const { id, name } = toRemove;
+    setToRemove(null);
+    setBusyId(id);
+    setNotice(null);
+    try {
+      await removeStudent({ data: { classId, studentId: id } });
+      await qc.invalidateQueries({ queryKey: ["class-dashboard", classId] });
+      setNotice({ ok: true, text: t("removed", { name }) });
+    } catch (e) {
+      setNotice({
+        ok: false,
+        text: `${t("removeError")} ${e instanceof Error ? e.message : ""}`,
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   // Si la classe triada desapareix (esborrada) o n'arriba la primera, ens hi ajustem.
   useEffect(() => {
@@ -145,6 +187,14 @@ export function ClassDashboard({ classes }: { classes: ClassRow[] }) {
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t("studentsTitle")} ({data.students.length})
             </h3>
+            {notice && (
+              <p
+                role="status"
+                className={`mb-2 text-sm ${notice.ok ? "text-emerald-600" : "text-destructive"}`}
+              >
+                {notice.text}
+              </p>
+            )}
             {data.students.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("noStudents")}</p>
             ) : (
@@ -163,6 +213,9 @@ export function ClassDashboard({ classes }: { classes: ClassRow[] }) {
                       </th>
                       <th className="py-1.5 text-right font-semibold">
                         {t("colPlays")}
+                      </th>
+                      <th className="w-10 py-1.5">
+                        <span className="sr-only">{t("removeStudent")}</span>
                       </th>
                     </tr>
                   </thead>
@@ -194,6 +247,24 @@ export function ClassDashboard({ classes }: { classes: ClassRow[] }) {
                         </td>
                         <td className="py-2 text-right font-semibold tabular-nums">
                           {s.plays}
+                        </td>
+                        <td className="py-2 pl-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setToRemove({ id: s.auth_user_id, name: s.name })
+                            }
+                            disabled={busyId !== null}
+                            title={t("removeStudent")}
+                            aria-label={`${t("removeStudent")}: ${s.name}`}
+                            className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                          >
+                            {busyId === s.auth_user_id ? (
+                              <Loader2 className="size-4 animate-spin" />
+                            ) : (
+                              <UserMinus className="size-4" />
+                            )}
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -280,6 +351,31 @@ export function ClassDashboard({ classes }: { classes: ClassRow[] }) {
           <p className="text-xs text-muted-foreground">{t("playsNote")}</p>
         </>
       )}
+
+      <AlertDialog
+        open={toRemove !== null}
+        onOpenChange={(open) => !open && setToRemove(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("removeConfirmTitle", { name: toRemove?.name ?? "" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("removeConfirmText")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => void confirmRemove()}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {t("removeStudent")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
