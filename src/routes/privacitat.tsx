@@ -92,6 +92,15 @@ function PrivacyPage() {
 
           <section>
             <h2 className="mb-1 text-sm font-semibold uppercase tracking-wider text-accent">
+              {t("iaTitle")}
+            </h2>
+            <p>{t("iaP1")}</p>
+            <p className="mt-2">{t("iaP2")}</p>
+            <p className="mt-2">{t("iaP3", { siteName: SITE_NAME })}</p>
+          </section>
+
+          <section>
+            <h2 className="mb-1 text-sm font-semibold uppercase tracking-wider text-accent">
               {t("s5Title")}
             </h2>
             <p>{t("s5P1")}</p>

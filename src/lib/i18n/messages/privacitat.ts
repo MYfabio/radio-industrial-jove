@@ -12,9 +12,9 @@ export const privacitatMessages = defineMessages({
     en: "Privacy policy",
   },
   updated: {
-    ca: "Darrera actualització: novembre de 2026",
-    es: "Última actualización: noviembre de 2026",
-    en: "Last updated: November 2026",
+    ca: "Darrera actualització: desembre de 2026",
+    es: "Última actualización: diciembre de 2026",
+    en: "Last updated: December 2026",
   },
 
   s1Title: {
@@ -44,9 +44,9 @@ export const privacitatMessages = defineMessages({
     en: "Your role (student, teacher or coordinator) and the class you belong to, if you have joined one.",
   },
   s2Li3: {
-    ca: "Els pòdcasts que graves i publiques: àudio, títol, descripció, categoria i caràtula.",
-    es: "Los pódcasts que grabas y publicas: audio, título, descripción, categoría y carátula.",
-    en: "The podcasts you record and publish: audio, title, description, category and cover art.",
+    ca: "Els pòdcasts que graves i publiques: àudio (amb la teva veu), transcripció si has fet servir la IA, títol, descripció, categoria i caràtula.",
+    es: "Los pódcasts que grabas y publicas: audio (con tu voz), transcripción si has usado la IA, título, descripción, categoría y carátula.",
+    en: "The podcasts you record and publish: audio (with your voice), transcript if you used the AI, title, description, category and cover art.",
   },
   s2Li4: {
     ca: "Els sons que puges a la teva biblioteca personal.",
@@ -64,9 +64,9 @@ export const privacitatMessages = defineMessages({
     en: "Vocabulary quiz results (score, missed words and date), visible to your class teachers.",
   },
   s2Note: {
-    ca: "Pots fer servir l'estudi de gravació i escoltar el mur sense iniciar sessió: no cal donar cap dada personal per gravar i publicar un pòdcast de manera anònima.",
-    es: "Puedes usar el estudio de grabación y escuchar el muro sin iniciar sesión: no hace falta dar ningún dato personal para grabar y publicar un pódcast de manera anónima.",
-    en: "You can use the recording studio and listen to the wall without signing in: no personal data is needed to record and publish a podcast anonymously.",
+    ca: "Pots fer servir l'estudi de gravació i escoltar el mur sense iniciar sessió: no cal donar el nom ni el correu per gravar i publicar un pòdcast. Tingues en compte que la veu també és una dada personal.",
+    es: "Puedes usar el estudio de grabación y escuchar el muro sin iniciar sesión: no hace falta dar el nombre ni el correo para grabar y publicar un pódcast. Ten en cuenta que la voz también es un dato personal.",
+    en: "You can use the recording studio and listen to the wall without signing in: you don't need to give your name or email to record and publish a podcast. Bear in mind that your voice is personal data too.",
   },
 
   s3Title: {
@@ -86,9 +86,30 @@ export const privacitatMessages = defineMessages({
     en: "Where it is stored",
   },
   s4P1: {
-    ca: "Les dades es desen en una base de dades Postgres allotjada a Railway i la identificació es fa amb Supabase Auth (inici de sessió amb Google). No es venen ni es cedeixen a cap altra empresa amb finalitats comercials o publicitàries.",
-    es: "Los datos se guardan en una base de datos Postgres alojada en Railway y la identificación se hace con Supabase Auth (inicio de sesión con Google). No se venden ni se ceden a ninguna otra empresa con fines comerciales o publicitarios.",
-    en: "Data is stored in a Postgres database hosted on Railway and authentication is handled by Supabase Auth (sign in with Google). It is not sold or transferred to any other company for commercial or advertising purposes.",
+    ca: "Els àudios i la resta de dades dels pòdcasts es desen en una base de dades Postgres allotjada a Railway, en servidors situats a la Unió Europea, d'acord amb la normativa europea de protecció de dades, i la identificació es fa amb Supabase Auth (inici de sessió amb Google). No es venen ni es cedeixen a cap altra empresa amb finalitats comercials o publicitàries.",
+    es: "Los audios y el resto de datos de los pódcasts se guardan en una base de datos Postgres alojada en Railway, en servidores situados en la Unión Europea, de acuerdo con la normativa europea de protección de datos, y la identificación se hace con Supabase Auth (inicio de sesión con Google). No se venden ni se ceden a ninguna otra empresa con fines comerciales o publicitarios.",
+    en: "Audio and all other podcast data are stored in a Postgres database hosted on Railway, on servers located in the European Union, in accordance with European data protection rules, and authentication is handled by Supabase Auth (sign in with Google). It is not sold or transferred to any other company for commercial or advertising purposes.",
+  },
+
+  iaTitle: {
+    ca: "Ús de la intel·ligència artificial",
+    es: "Uso de la inteligencia artificial",
+    en: "Use of artificial intelligence",
+  },
+  iaP1: {
+    ca: "Quan fas servir l'edició amb IA de l'estudi, l'àudio de la gravació s'envia a Gemini, un servei de Google, que en fa la transcripció i proposa un títol, un resum, capítols i consells. Si no fas servir aquesta opció, l'àudio no s'envia a Gemini.",
+    es: "Cuando usas la edición con IA del estudio, el audio de la grabación se envía a Gemini, un servicio de Google, que hace la transcripción y propone un título, un resumen, capítulos y consejos. Si no usas esta opción, el audio no se envía a Gemini.",
+    en: "When you use the studio's AI editing, the audio of the recording is sent to Gemini, a Google service, which transcribes it and suggests a title, a summary, chapters and tips. If you don't use this option, the audio is not sent to Gemini.",
+  },
+  iaP2: {
+    ca: "No fem servir dades biomètriques: la veu no s'analitza per reconèixer ni identificar ningú. Tampoc fem servir els àudios per entrenar models d'IA i, segons les condicions de Google aplicables a Europa, Google tampoc els fa servir per millorar els seus productes.",
+    es: "No usamos datos biométricos: la voz no se analiza para reconocer ni identificar a nadie. Tampoco usamos los audios para entrenar modelos de IA y, según las condiciones de Google aplicables en Europa, Google tampoco los usa para mejorar sus productos.",
+    en: "We do not use biometric data: voices are not analysed to recognise or identify anyone. Nor do we use the audio to train AI models and, under Google's terms applicable in Europe, Google does not use it to improve its products either.",
+  },
+  iaP3: {
+    ca: "Segons les seves polítiques, Google pot tractar l'àudio i la resposta en servidors de fora d'Europa i conservar-los durant un temps limitat per detectar usos indeguts o complir obligacions legals. La còpia del pòdcast que desa {siteName} es manté a la Unió Europea.",
+    es: "Según sus políticas, Google puede tratar el audio y la respuesta en servidores de fuera de Europa y conservarlos durante un tiempo limitado para detectar usos indebidos o cumplir obligaciones legales. La copia del pódcast que guarda {siteName} se mantiene en la Unión Europea.",
+    en: "Under its policies, Google may process the audio and the response on servers outside Europe and keep them for a limited time to detect misuse or meet legal obligations. The copy of the podcast stored by {siteName} stays in the European Union.",
   },
 
   s5Title: {
