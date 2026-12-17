@@ -44,6 +44,34 @@ async function msg(key: keyof typeof import("../../lib/i18n/messages/serverPodca
   return st(serverPodcastsMessages, key, params);
 }
 
+/**
+ * Si qui demana l'edició és un alumne i el seu docent ha desactivat la IA a la
+ * classe, l'àudio no surt cap a Google. Davant del dubte (sessió que no es pot
+ * comprovar, base de dades que no respon) tampoc s'envia.
+ */
+async function permisIa(request: Request): Promise<"si" | "no" | "dubte"> {
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader) return "si";
+  const { sessioDe } = await import("../../lib/sessio.server");
+  const { userId } = await sessioDe(authHeader);
+  if (!userId) return "dubte";
+  const { getSql } = await import("../../lib/podcasts.server");
+  const { ensureSettingsSchema } = await import("../../lib/settings.server");
+  const { ensureClassesSchema, isAiOffForUser } = await import("../../lib/classes.server");
+  let sql: ReturnType<typeof getSql> | null = null;
+  try {
+    sql = getSql();
+    await ensureSettingsSchema(sql);
+    await ensureClassesSchema(sql);
+    return (await isAiOffForUser(sql, userId)) ? "no" : "si";
+  } catch {
+    console.error("No s'ha pogut comprovar si la classe té la IA activada");
+    return "dubte";
+  } finally {
+    await sql?.end();
+  }
+}
+
 export const Route = createFileRoute("/api/ai-edit")({
   server: {
     handlers: {
@@ -56,6 +84,10 @@ export const Route = createFileRoute("/api/ai-edit")({
         // L'adreça que posa el proxy de Railway (la darrera de x-forwarded-for); la primera la pot inventar qui crida.
         const ip = request.headers.get("x-real-ip")?.trim() || request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "sense-ip";
         if (!dinsDelLimit(ip)) return new Response("límit", { status: 429 });
+
+        const permis = await permisIa(request);
+        if (permis === "no") return new Response("ia desactivada", { status: 403 });
+        if (permis === "dubte") return new Response("sessió", { status: 401 });
 
         const form = await request.formData();
         const file = form.get("audio");

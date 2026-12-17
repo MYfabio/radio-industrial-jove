@@ -16,7 +16,6 @@ import {
   Users,
   FileAudio,
   Headphones,
-  GraduationCap,
   Printer,
   ExternalLink,
   Palette,
@@ -33,6 +32,7 @@ import { LangToggle } from "@/components/LangToggle";
 import { AuthButton } from "@/components/AuthButton";
 import { Logo } from "@/components/Logo";
 import { WallLink } from "@/components/WallLink";
+import { PanelLink, useMyActiveClass } from "@/components/PanelLink";
 import { coneixMessages } from "@/lib/i18n/messages/coneix";
 import { StudioMixer, useStudioAudio } from "@/components/StudioMixer";
 
@@ -76,6 +76,7 @@ import {
 import type { DraftRow } from "@/lib/drafts.server";
 import { joinSegments } from "@/lib/joinSegments";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
 import { TEMPLATES, type PodcastTemplate } from "@/lib/podcastTemplates";
 import { printTemplateGuide } from "@/lib/printTemplate";
 import { langFromMatches, localeOf, tr, useLang, useT } from "@/lib/i18n";
@@ -133,6 +134,8 @@ function formatTime(s: number) {
 
 function RadioStudio() {
   const { user } = useAuth();
+  const { cls: myClass } = useMyActiveClass();
+  const aiOff = myClass?.ai_enabled === false;
   const { lang } = useLang();
   const t = useT(m);
   const tt = useT(tm);
@@ -746,12 +749,20 @@ function RadioStudio() {
         music: bgUsedRef.current,
       });
       setEdited(result);
+      if (aiOff) return; // El docent ha desactivat la IA: només retallem silencis.
 
       // Edició amb IA: transcriu i proposa títol, resum, capítols i consells
       setAiLoading(true);
       const form = new FormData();
       form.append("audio", result.blob, "podcast.wav");
-      const res = await fetch("/api/ai-edit", { method: "POST", body: form });
+      // Amb la sessió, el servidor sap si el docent ha desactivat la IA a la classe.
+      const { data: auth } = await supabase.auth.getSession();
+      const token = auth.session?.access_token;
+      const res = await fetch("/api/ai-edit", {
+        method: "POST",
+        body: form,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (!res.ok) {
         const body = await res.text();
         setError(
@@ -759,7 +770,11 @@ function RadioStudio() {
             ? t("aiBusy")
             : res.status === 402
               ? t("aiNoCredits")
-              : t("aiFailed", { body }),
+              : res.status === 403
+                ? t("aiOffByTeacher")
+                : res.status === 401
+                  ? t("aiSession")
+                  : t("aiFailed", { body }),
         );
       } else {
         setAi((await res.json()) as AiEditResult);
@@ -839,12 +854,7 @@ function RadioStudio() {
               className="hidden rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-secondary sm:inline-flex">
               {t("classWall")}
             </WallLink>
-            <Link
-              to="/mestre"
-              className="hidden items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-secondary sm:inline-flex"
-            >
-              <GraduationCap className="size-3.5" /> {t("teacher")}
-            </Link>
+            <PanelLink className="hidden shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-secondary sm:inline-flex" />
             <span
               className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wider ${
                 status === "recording"
@@ -1679,7 +1689,9 @@ function RadioStudio() {
                         ? t("aiEditing")
                         : editing
                           ? t("editing")
-                          : t("editWithAi")}
+                          : aiOff
+                            ? t("editWithoutAi")
+                            : t("editWithAi")}
                     </Button>
                     <a
                       href={audioUrl}
@@ -1689,6 +1701,9 @@ function RadioStudio() {
                       <Download className="size-4" /> {t("downloadOriginal")}
                     </a>
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    {aiOff ? t("aiOffByTeacher") : t("aiNotice")}
+                  </p>
 
                   {edited && (
                     <div className="rounded-xl border border-accent/50 bg-accent/10 p-3">

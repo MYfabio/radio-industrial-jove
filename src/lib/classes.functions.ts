@@ -298,3 +298,45 @@ export const setClassSharingFn = createServerFn({ method: "POST" })
       await sql.end();
     }
   });
+
+export interface SetClassAiInput {
+  classId: number;
+  enabled: boolean;
+}
+
+/** Permet o no l'edició amb IA a l'alumnat de la classe: qui ha creat la classe, el coordinador del seu centre o el super admin. */
+export const setClassAiFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: SetClassAiInput) => {
+    if (!Number.isInteger(input?.classId) || typeof input?.enabled !== "boolean")
+      throw new Error("Bad input");
+    return { classId: input.classId, enabled: input.enabled };
+  })
+  .handler(async ({ context, data }) => {
+    const { getSql } = await import("./podcasts.server");
+    const { getOrCreateProfile, isSuperAdminEmail } =
+      await import("./settings.server");
+    const { getClassById, setClassAi } = await import("./classes.server");
+    const sql = getSql();
+    try {
+      await ensureAll(sql);
+      const email = (context.claims.email as string | undefined) ?? "";
+      const profile = await getOrCreateProfile(sql, context.userId, email);
+      const cls = await getClassById(sql, data.classId);
+      if (!cls) throw new Error(await msg("classCodeUnknown"));
+      const isOwner = cls.created_by === context.userId;
+      const isSchoolCoordinador =
+        profile.role === "coordinador" &&
+        profile.school_id !== null &&
+        cls.school_id === profile.school_id;
+      if (!isOwner && !isSchoolCoordinador && !isSuperAdminEmail(email)) {
+        throw new Error(await msg("classNotYoursAi"));
+      }
+      await setClassAi(sql, cls.id, data.enabled);
+      return { ok: true };
+    } catch (err) {
+      throw new Error(describePgError(err));
+    } finally {
+      await sql.end();
+    }
+  });

@@ -39,7 +39,6 @@ export const estudiMessages = defineMessages({
     es: "Muro de la clase",
     en: "Class wall",
   },
-  teacher: { ca: "Mestre", es: "Docente", en: "Teacher" },
   statusRecording: { ca: "En antena", es: "En el aire", en: "On air" },
   statusPaused: { ca: "En pausa", es: "En pausa", en: "Paused" },
   statusDone: { ca: "Llest", es: "Listo", en: "Done" },
@@ -440,6 +439,26 @@ export const estudiMessages = defineMessages({
     ca: "La IA no ha pogut editar el pòdcast: {body}",
     es: "La IA no ha podido editar el pódcast: {body}",
     en: "The AI could not edit the podcast: {body}",
+  },
+  aiOffByTeacher: {
+    ca: "El teu docent ha desactivat la IA en aquesta classe. Pots retallar silencis, descarregar i publicar igualment.",
+    es: "Tu docente ha desactivado la IA en esta clase. Puedes recortar silencios, descargar y publicar igualmente.",
+    en: "Your teacher has turned off AI for this class. You can still trim silences, download and publish.",
+  },
+  aiSession: {
+    ca: "No hem pogut comprovar si la teva classe permet la IA, i no hem enviat l'àudio. Torna-ho a provar d'aquí a un moment.",
+    es: "No hemos podido comprobar si tu clase permite la IA y no hemos enviado el audio. Vuelve a intentarlo dentro de un momento.",
+    en: "We could not check whether your class allows AI, so the audio was not sent. Try again in a moment.",
+  },
+  aiNotice: {
+    ca: "La IA és Gemini, de Google: en editar, l'àudio amb la teva veu s'hi envia. No hi diguis dades personals.",
+    es: "La IA es Gemini, de Google: al editar, se le envía el audio con tu voz. No digas datos personales.",
+    en: "The AI is Google's Gemini: when you edit, the audio with your voice is sent to it. Don't say personal details.",
+  },
+  editWithoutAi: {
+    ca: "Retallar silencis",
+    es: "Recortar silencios",
+    en: "Trim silences",
   },
   autoEditFailed: {
     ca: "No s'ha pogut editar l'àudio automàticament. Prova de gravar-ho de nou.",

@@ -37,6 +37,17 @@ export const authButtonMessages = defineMessages({
   signOut: { ca: "Surt", es: "Salir", en: "Sign out" },
 });
 
+/** Botó de la capçalera de l'estudi (src/components/PanelLink.tsx). */
+export const panelLinkMessages = defineMessages({
+  teacher: { ca: "Mestre", es: "Docente", en: "Teacher" },
+  myClass: { ca: "La meva classe", es: "Mi clase", en: "My class" },
+  joinClass: {
+    ca: "Uneix-te a una classe",
+    es: "Unirse a una clase",
+    en: "Join a class",
+  },
+});
+
 export const joinClassMessages = defineMessages({
   title: {
     ca: "Uneix-te a una classe",

@@ -15,6 +15,7 @@ import { LangToggle } from "@/components/LangToggle";
 import { AuthButton } from "@/components/AuthButton";
 import { Logo } from "@/components/Logo";
 import { WallLink } from "@/components/WallLink";
+import { useAuth } from "@/lib/auth";
 import { SchoolShowcase } from "@/components/SchoolShowcase";
 import {
   SITE_NAME,
@@ -143,6 +144,7 @@ const AUDIENCES = [
 ] as const;
 
 function LandingPage() {
+  const { role } = useAuth();
   const t = useT(m);
   const tc = useT(coneixMessages);
   const { lang } = useLang();
@@ -332,9 +334,11 @@ function LandingPage() {
           <Link to="/termes" className="hover:underline">
             {t("footerTerms")}
           </Link>
-          <Link to="/mestre" className="hover:underline">
-            {t("footerTeacherPanel")}
-          </Link>
+          {role !== "alumne" && (
+            <Link to="/mestre" className="hover:underline">
+              {t("footerTeacherPanel")}
+            </Link>
+          )}
         </footer>
       </div>
     </main>

@@ -97,9 +97,9 @@ export const privacitatMessages = defineMessages({
     en: "Use of artificial intelligence",
   },
   iaP1: {
-    ca: "Quan fas servir l'edició amb IA de l'estudi, l'àudio de la gravació s'envia a Gemini, un servei de Google, que en fa la transcripció i proposa un títol, un resum, capítols i consells. Si no fas servir aquesta opció, l'àudio no s'envia a Gemini.",
-    es: "Cuando usas la edición con IA del estudio, el audio de la grabación se envía a Gemini, un servicio de Google, que hace la transcripción y propone un título, un resumen, capítulos y consejos. Si no usas esta opción, el audio no se envía a Gemini.",
-    en: "When you use the studio's AI editing, the audio of the recording is sent to Gemini, a Google service, which transcribes it and suggests a title, a summary, chapters and tips. If you don't use this option, the audio is not sent to Gemini.",
+    ca: "Quan fas servir l'edició amb IA de l'estudi, l'àudio de la gravació s'envia a Gemini, un servei de Google, que en fa la transcripció i proposa un títol, un resum, capítols i consells. Si no fas servir aquesta opció, l'àudio no s'envia a Gemini. El professorat pot desactivar-la per a l'alumnat de la seva classe que ha iniciat sessió.",
+    es: "Cuando usas la edición con IA del estudio, el audio de la grabación se envía a Gemini, un servicio de Google, que hace la transcripción y propone un título, un resumen, capítulos y consejos. Si no usas esta opción, el audio no se envía a Gemini. El profesorado puede desactivarla para el alumnado de su clase que ha iniciado sesión.",
+    en: "When you use the studio's AI editing, the audio of the recording is sent to Gemini, a Google service, which transcribes it and suggests a title, a summary, chapters and tips. If you don't use this option, the audio is not sent to Gemini. Teachers can turn it off for signed-in students in their class.",
   },
   iaP2: {
     ca: "No fem servir dades biomètriques: la veu no s'analitza per reconèixer ni identificar ningú. Tampoc fem servir els àudios per entrenar models d'IA i, segons les condicions de Google aplicables a Europa, Google tampoc els fa servir per millorar els seus productes.",

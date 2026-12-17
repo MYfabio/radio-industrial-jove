@@ -313,6 +313,31 @@ export const mestreMessages = defineMessages({
     es: "Pódcasts publicados fuera de cualquier clase. Los de tus clases salen en el muro del aula y, si lo activas, en el del centro.",
     en: "Podcasts published outside any class. Your classes' podcasts show on the class wall and, if enabled, on the school wall.",
   },
+  aiSwitchLabel: {
+    ca: "Edició amb IA per a l'alumnat",
+    es: "Edición con IA para el alumnado",
+    en: "AI editing for students",
+  },
+  aiWarning: {
+    ca: "Si està activada, l'àudio amb la veu de l'alumnat s'envia a Gemini (Google), que el pot tractar fora d'Europa. Desactiva-la si no tens clar que el centre i les famílies ho autoritzen.",
+    es: "Si está activada, el audio con la voz del alumnado se envía a Gemini (Google), que puede tratarlo fuera de Europa. Desactívala si no tienes claro que el centro y las familias lo autorizan.",
+    en: "When on, audio with students' voices is sent to Gemini (Google), which may process it outside Europe. Turn it off if you are not sure the school and families authorise it.",
+  },
+  aiConfirmTitle: {
+    ca: "Vols activar la IA a {name}?",
+    es: "¿Quieres activar la IA en {name}?",
+    en: "Turn on AI for {name}?",
+  },
+  aiConfirmText: {
+    ca: "L'àudio amb la veu de l'alumnat s'enviarà a Gemini, de Google, per transcriure'l i proposar títol, resum i capítols. Google el pot tractar en servidors de fora d'Europa, i les seves condicions no admeten apps adreçades a menors de 18 anys. Activa-la només si el centre ho ha autoritzat. Sense IA, l'alumnat pot gravar, retallar silencis i publicar igualment.",
+    es: "El audio con la voz del alumnado se enviará a Gemini, de Google, para transcribirlo y proponer título, resumen y capítulos. Google puede tratarlo en servidores de fuera de Europa, y sus condiciones no admiten apps dirigidas a menores de 18 años. Actívala solo si el centro lo ha autorizado. Sin IA, el alumnado puede grabar, recortar silencios y publicar igualmente.",
+    en: "Audio with students' voices will be sent to Google's Gemini to transcribe it and suggest a title, summary and chapters. Google may process it on servers outside Europe, and its terms do not allow apps aimed at under-18s. Turn it on only if the school has authorised it. Without AI, students can still record, trim silences and publish.",
+  },
+  aiConfirmAction: {
+    ca: "Activa la IA",
+    es: "Activar la IA",
+    en: "Turn on AI",
+  },
   shareSwitchLabel: {
     ca: "Surt al mur de l'escola",
     es: "Sale en el muro del centro",

@@ -15,9 +15,11 @@ export interface ClassRow {
   created_at: string;
   school_id: number | null;
   share_to_school: boolean;
+  /** Si l'alumnat d'aquesta classe pot fer servir l'edició amb IA (Gemini). Ho decideix el docent. */
+  ai_enabled: boolean;
 }
 
-const CLASS_COLUMNS = `id, name, invite_code, created_by, created_at, school_id, share_to_school`;
+const CLASS_COLUMNS = `id, name, invite_code, created_by, created_at, school_id, share_to_school, ai_enabled`;
 
 export async function ensureClassesSchema(sql: Sql) {
   await sql.unsafe(`
@@ -37,6 +39,9 @@ export async function ensureClassesSchema(sql: Sql) {
   );
   await sql.unsafe(
     `ALTER TABLE classes ADD COLUMN IF NOT EXISTS share_to_school BOOLEAN NOT NULL DEFAULT FALSE`,
+  );
+  await sql.unsafe(
+    `ALTER TABLE classes ADD COLUMN IF NOT EXISTS ai_enabled BOOLEAN NOT NULL DEFAULT TRUE`,
   );
 }
 
@@ -228,6 +233,28 @@ export async function setClassSharing(
   await sql.unsafe(
     `UPDATE classes SET share_to_school = ${sqlBool(share)} WHERE id = ${sqlInt(classId)} AND school_id IS NOT NULL`,
   );
+}
+
+/** Activa o desactiva l'edició amb IA per a l'alumnat d'una classe. */
+export async function setClassAi(sql: Sql, classId: number, enabled: boolean) {
+  await sql.unsafe(
+    `UPDATE classes SET ai_enabled = ${sqlBool(enabled)} WHERE id = ${sqlInt(classId)}`,
+  );
+}
+
+/** Cert si és un alumne i el docent de la seva classe activa ha desactivat la IA. */
+export async function isAiOffForUser(
+  sql: Sql,
+  userId: string,
+): Promise<boolean> {
+  const [row] = await sql.unsafe(`
+    SELECT 1 FROM profiles p
+      JOIN classes c ON c.id = p.class_id
+     WHERE p.auth_user_id = ${sqlText(userId)}
+       AND p.role = 'alumne'
+       AND c.ai_enabled = FALSE
+  `);
+  return !!row;
 }
 
 export async function deleteClass(sql: Sql, classId: number) {

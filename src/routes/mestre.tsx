@@ -49,6 +49,7 @@ import {
   fetchMyClasses,
   deleteClassFn,
   setClassSharingFn,
+  setClassAiFn,
   type ClassRow,
 } from "@/lib/classes.functions";
 import { SITE_NAME } from "@/lib/siteConfig";
@@ -348,7 +349,25 @@ function ClassesPanel({ schoolSlug }: { schoolSlug: string | null }) {
   const list = useServerFn(fetchMyClasses);
   const deleteClass = useServerFn(deleteClassFn);
   const setSharing = useServerFn(setClassSharingFn);
+  const setAi = useServerFn(setClassAiFn);
   const [sharingId, setSharingId] = useState<number | null>(null);
+  const [aiBusyId, setAiBusyId] = useState<number | null>(null);
+  const [toEnableAi, setToEnableAi] = useState<ClassRow | null>(null);
+
+  /** Desactivar la IA és immediat; activar-la demana confirmació amb l'avís. */
+  const saveAi = async (cls: ClassRow, enabled: boolean) => {
+    setToEnableAi(null);
+    setAiBusyId(cls.id);
+    setError(null);
+    try {
+      await setAi({ data: { classId: cls.id, enabled } });
+      await qc.invalidateQueries({ queryKey: ["classes"] });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("unknownError"));
+    } finally {
+      setAiBusyId(null);
+    }
+  };
 
   const toggleSharing = async (cls: ClassRow) => {
     setSharingId(cls.id);
@@ -554,6 +573,36 @@ function ClassesPanel({ schoolSlug }: { schoolSlug: string | null }) {
                     )}
                   </label>
                 )}
+                <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                  <Switch
+                    checked={c.ai_enabled}
+                    disabled={aiBusyId === c.id}
+                    onCheckedChange={(next) =>
+                      next ? setToEnableAi(c) : void saveAi(c, false)
+                    }
+                    aria-label={t("aiSwitchLabel")}
+                  />
+                  <span>
+                    {t("aiSwitchLabel")}:{" "}
+                    <span
+                      className={
+                        c.ai_enabled
+                          ? "font-semibold text-accent"
+                          : "font-semibold"
+                      }
+                    >
+                      {c.ai_enabled ? t("yes") : t("no")}
+                    </span>
+                  </span>
+                  {aiBusyId === c.id && (
+                    <Loader2 className="size-3 animate-spin" />
+                  )}
+                </label>
+                {c.ai_enabled && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    ⚠️ {t("aiWarning")}
+                  </p>
+                )}
               </div>
               <span className="flex flex-wrap items-center gap-1.5">
                 <Link
@@ -660,6 +709,28 @@ function ClassesPanel({ schoolSlug }: { schoolSlug: string | null }) {
       {error && (
         <p className="mt-2 text-sm text-destructive-foreground">{error}</p>
       )}
+
+      <AlertDialog
+        open={toEnableAi !== null}
+        onOpenChange={(open) => !open && setToEnableAi(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("aiConfirmTitle", { name: toEnableAi?.name ?? "" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t("aiConfirmText")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => toEnableAi && void saveAi(toEnableAi, true)}
+            >
+              {t("aiConfirmAction")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={toDelete !== null}

@@ -131,6 +131,11 @@ export const serverMessages = defineMessages({
     es: "Este código no corresponde a ninguna clase.",
     en: "This code does not match any class.",
   },
+  classNotYoursAi: {
+    ca: "Només qui ha creat la classe (o el coordinador del centre) pot decidir si s'hi fa servir la IA.",
+    es: "Solo quien ha creado la clase (o la persona coordinadora del centro) puede decidir si se usa la IA.",
+    en: "Only the class creator (or the school coordinator) can decide whether AI is used.",
+  },
   classNotYours: {
     ca: "Només qui l'ha creada (o el coordinador del centre) pot esborrar aquesta classe.",
     es: "Solo quien la ha creado (o la persona coordinadora del centro) puede eliminar esta clase.",
